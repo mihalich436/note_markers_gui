@@ -12,6 +12,7 @@
   "common": {
     "save": "Сохранить",
     "cancel": "Отмена",
+    "reset": "Сбросить",
     "close": "Закрыть",
     "delete": "Удалить",
     "edit": "Редактировать",
@@ -241,9 +242,9 @@
     "shape_square": "Квадрат",
     "shape_triangle": "Треугольник",
     "shape_star": "Звезда",
-    "cancel_button": "❌ Отмена",
-    "save_button": "💾 Сохранить",
-    "update_button": "✏️ Обновить",
+    "cancel_button": "Отмена",
+    "save_button": "Сохранить",
+    "update_button": "Обновить",
 
     "markers_panel_title": "Список маркеров",
     "no_markers": "Нет маркеров",
@@ -348,7 +349,10 @@
     "context_copy": "Копировать",
     "context_load_file": "Загрузить из файла",
 
-    "default_marker_title": "Маркер #{id}"
+    "default_marker_title": "Маркер #{id}",
+    "format_quote": "Цитата",
+    "format_list": "Маркированный список",
+    "format_numbered": "Нумерованный список"
   },
   "note": {
     "default_title": "Заметка",
@@ -411,7 +415,11 @@
     "image_process_failed": "Не удалось обработать файл. Попробуйте JPG/WEBP/AVIF",
 
     "expand_title": "Развернуть",
-    "collapse_title": "Свернуть"
+    "collapse_title": "Свернуть",
+    "link_tab_marker": "Маркер",
+    "link_marker_empty": "Нет маркеров",
+    "app_link_marker_default": "Маркер #{id}",
+    "link_marker_missing": "Этот маркер больше недоступен"
   },
   "image": {
     "no_file": "Файл не выбран",

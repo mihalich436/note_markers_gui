@@ -7,6 +7,7 @@
     <link rel="icon" href="./icons/yellow_dragon_sleep.ico" type="image/x-icon">
     <link rel="stylesheet" href="./css/chat-view.css">
     <link rel="stylesheet" href="./css/notes_styles.css">
+    <link rel="stylesheet" href="./css/ui.css">
 </head>
 <body>
     <div class="container">
@@ -46,13 +47,16 @@
                             <button class="format-btn" data-format="italic" data-i18n-title="map.format_italic" title="Italic (Ctrl+I)"><i>I</i></button>
                             <button class="format-btn" data-format="underline" data-i18n-title="map.format_underline" title="Underline (Ctrl+U)"><u>U</u></button>
                             <span class="format-sep"></span>
-                            <button class="format-btn" data-format="link" data-i18n-title="map.format_link" title="Link">🔗</button>
-                            <button class="format-btn" data-format="image" data-i18n-title="map.format_image" title="Image by URL">🖼️</button>
+                            <button class="format-btn" data-format="quote" data-i18n-title="map.format_quote" title="Quote" data-icon="quote"></button>
+                            <button class="format-btn" data-format="ul" data-i18n-title="map.format_list" title="Bulleted list" data-icon="ul"></button>
+                            <button class="format-btn" data-format="ol" data-i18n-title="map.format_numbered" title="Numbered list" data-icon="ol"></button>
+                            <button class="format-btn" data-format="link" data-i18n-title="map.format_link" title="Link" data-icon="link"></button>
+                            <button class="format-btn" data-format="image" data-i18n-title="map.format_image" title="Image by URL" data-icon="image"></button>
                             <span class="format-sep"></span>
-                            <button class="format-btn" data-format="copy" data-i18n-title="map.format_copy" title="Copy">📋</button>
-                            <button class="format-btn" data-format="cut" data-i18n-title="map.format_cut" title="Cut">✂️</button>
-                            <button class="format-btn" data-format="paste" data-i18n-title="map.format_paste" title="Paste">📥</button>
-                            <button class="format-btn" data-format="clear" data-i18n-title="map.format_clear" title="Clear formatting">⌫</button>
+                            <button class="format-btn" data-format="copy" data-i18n-title="map.format_copy" title="Copy" data-icon="copy"></button>
+                            <button class="format-btn" data-format="cut" data-i18n-title="map.format_cut" title="Cut" data-icon="cut"></button>
+                            <button class="format-btn" data-format="paste" data-i18n-title="map.format_paste" title="Paste" data-icon="paste"></button>
+                            <button class="format-btn" data-format="clear" data-i18n-title="map.format_clear" title="Clear formatting" data-icon="clear"></button>
                         </div>
                         <div class="chat-input-row">
                             <div id="chatInput" class="chat-input-resizable" contenteditable="true"></div>
@@ -72,13 +76,16 @@
         <button class="format-btn" data-format="italic" data-i18n-title="map.format_italic" title="Italic (Ctrl+I)"><i>I</i></button>
         <button class="format-btn" data-format="underline" data-i18n-title="map.format_underline" title="Underline (Ctrl+U)"><u>U</u></button>
         <span class="format-sep"></span>
-        <button class="format-btn" data-format="link" data-i18n-title="map.format_link" title="Link">🔗</button>
-        <button class="format-btn" data-format="image" data-i18n-title="map.format_image" title="Image by URL">🖼️</button>
+        <button class="format-btn" data-format="quote" data-i18n-title="map.format_quote" title="Quote" data-icon="quote"></button>
+        <button class="format-btn" data-format="ul" data-i18n-title="map.format_list" title="Bulleted list" data-icon="ul"></button>
+        <button class="format-btn" data-format="ol" data-i18n-title="map.format_numbered" title="Numbered list" data-icon="ol"></button>
+        <button class="format-btn" data-format="link" data-i18n-title="map.format_link" title="Link" data-icon="link"></button>
+        <button class="format-btn" data-format="image" data-i18n-title="map.format_image" title="Image by URL" data-icon="image"></button>
         <span class="format-sep"></span>
-        <button class="format-btn" data-format="copy" data-i18n-title="map.format_copy" title="Copy">📋</button>
-        <button class="format-btn" data-format="cut" data-i18n-title="map.format_cut" title="Cut">✂️</button>
-        <button class="format-btn" data-format="paste" data-i18n-title="map.format_paste" title="Paste">📥</button>
-        <button class="format-btn" data-format="clear" data-i18n-title="map.format_clear" title="Clear formatting">⌫</button>
+        <button class="format-btn" data-format="copy" data-i18n-title="map.format_copy" title="Copy" data-icon="copy"></button>
+        <button class="format-btn" data-format="cut" data-i18n-title="map.format_cut" title="Cut" data-icon="cut"></button>
+        <button class="format-btn" data-format="paste" data-i18n-title="map.format_paste" title="Paste" data-icon="paste"></button>
+        <button class="format-btn" data-format="clear" data-i18n-title="map.format_clear" title="Clear formatting" data-icon="clear"></button>
     </div>
 
     <div id="linkDialog" class="link-dialog hidden">
@@ -114,8 +121,8 @@
                    data-i18n-placeholder="chat.link_dialog_text_placeholder" placeholder="Text (optional)" />
 
             <div class="link-dialog-buttons">
-                <button id="linkDialogCancel" data-i18n="chat.link_dialog_cancel">Cancel</button>
-                <button id="linkDialogOk" class="primary" data-i18n="chat.link_dialog_ok">Insert</button>
+                <button id="linkDialogCancel" class="btn" data-i18n="chat.link_dialog_cancel">Cancel</button>
+                <button id="linkDialogOk" class="btn btn-primary" data-i18n="chat.link_dialog_ok">Insert</button>
             </div>
         </div>
     </div>
@@ -139,8 +146,8 @@
             </div>
             <div id="imageUploadError" class="image-upload-error hidden"></div>
             <div class="link-dialog-buttons">
-                <button id="imageUploadCancel" type="button" data-i18n="map.link_dialog_cancel">Cancel</button>
-                <button id="imageUploadOk" type="button" class="primary" disabled data-i18n="map.image_dialog_ok">Insert</button>
+                <button id="imageUploadCancel" type="button" class="btn" data-i18n="map.link_dialog_cancel">Cancel</button>
+                <button id="imageUploadOk" type="button" class="btn btn-primary" disabled data-i18n="map.image_dialog_ok">Insert</button>
             </div>
         </div>
     </div>

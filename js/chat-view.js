@@ -1,7 +1,8 @@
 /**
  * ChatView — переиспользуемый компонент панели чата/заметок.
  *
- * Не знает ничего про WebSocket, маркеры и т.п.
+ * Не знает ничего про WebSocket и устройство карты.
+ * Ссылки на маркеры включаются колбэками getMarkers() -> [{id, title}] и onOpenMarker(id).
  * Все действия отдаёт наружу через колбэки.
  *
  * Использование:
@@ -30,6 +31,8 @@ class ChatView {
         this.onUpdateVisibility  = options.onUpdateVisibility  || (() => {});
         this.onDeleteMessage     = options.onDeleteMessage     || (() => {});
         this.onEditDescription   = options.onEditDescription   || (() => {});
+        this.getMarkers          = options.getMarkers          || null;
+        this.onOpenMarker        = options.onOpenMarker        || (() => {});
 
         // Контекст проекта — для внутренних ссылок
         this.projectId  = options.projectId  ?? null;
@@ -64,12 +67,15 @@ class ChatView {
         this.linkNoteFilter  = document.getElementById('linkNoteFilter');
         this.linkMapList     = document.getElementById('linkMapList');
         this.linkNoteList    = document.getElementById('linkNoteList');
+        this.linkMarkerFilter = document.getElementById('linkMarkerFilter');
+        this.linkMarkerList   = document.getElementById('linkMarkerList');
 
         // Состояние диалога
-        this._linkDialogTab = 'url';          // 'url' | 'map' | 'note'
+        this._linkDialogTab = 'url';          // 'url' | 'map' | 'note' | 'marker'
         this._linkSavedRange = null;
         this._linkSelectedMap = null;         // { id, title }
         this._linkSelectedNote = null;
+        this._linkSelectedMarker = null;
 
         // ---- imageDialog ----
         this.imageDialog            = document.getElementById('imageUploadDialog');
@@ -133,6 +139,8 @@ class ChatView {
             if (!btn) return;
             e.preventDefault();
             e.stopPropagation();
+            // в режиме редактирования тап по кнопке не должен уводить со страницы
+            if (btn.closest('[contenteditable="true"]')) return;
             this._openAppLink(btn);
         });
 
@@ -173,24 +181,29 @@ class ChatView {
         });
 
         const handlePaste = (e) => {
-            e.preventDefault();
+            const target = e.target.nodeType === 3 ? e.target.parentElement : e.target;
+            const editor = target.closest('[contenteditable="true"]');
+            if (!editor) return;
             const html = e.clipboardData.getData('text/html');
-            let text   = e.clipboardData.getData('text/plain');
-
-            // нормализуем plain text ДО linkify
-            text = text
-                .replace(/\r\n/g, '\n')
-                .replace(/[\u200B\uFEFF\u00AD]/g, '')
-                .replace(/[\u00A0\u202F\u2007\u2008\u2000-\u200A\u3000]/g, ' ');
-
-            // одиночная строка — тримим
-            if (!/[\n\r]/.test(text)) text = text.trim();
-
-            if (html) document.execCommand('insertHTML', false, this.sanitizeHtml(html));
-            else      document.execCommand('insertHTML', false, this.linkify(text));
+            const text = e.clipboardData.getData('text/plain');
+            // только файлы/картинки — оставляем поведение браузера
+            if (!html && !text) return;
+            e.preventDefault();
+            this._insertPasted(html, text);
         };
         this.chatInput.addEventListener('paste', handlePaste);
         this.chatMessages.addEventListener('paste', handlePaste);
+
+        // Enter / Backspace / Delete. beforeinput работает и на мобильных клавиатурах
+        for (const el of [this.chatInput, this.chatMessages]) {
+            el.addEventListener('beforeinput', (e) => this._handleBeforeInput(e));
+            el.addEventListener('input', (e) => {
+                if (e.inputType === 'insertParagraph') this._wrapLooseStart(e.target);
+            });
+            el.addEventListener('focusin', () => {
+                document.execCommand('defaultParagraphSeparator', false, 'p');
+            });
+        }
 
         // Статичный тулбар
         if (this.staticFormatToolbar) {
@@ -241,6 +254,7 @@ class ChatView {
 
             this.linkMapFilter.addEventListener('input', () => this._renderLinkList('map'));
             this.linkNoteFilter.addEventListener('input', () => this._renderLinkList('note'));
+            this.linkMarkerFilter?.addEventListener('input', () => this._renderLinkList('marker'));
 
             this.linkDialogOk.addEventListener('click', () => this._confirmLinkDialog());
             this.linkDialogCancel.addEventListener('click', () => this._closeLinkDialog());
@@ -367,8 +381,11 @@ class ChatView {
         const empty = this.chatMessages.querySelector('.chat-empty');
         if (empty) empty.remove();
         this._appendMessage(msg);
+        if (this.entity && this._isMessageVisible(msg)) {
+            this.entity.messages ||= [];
+            if (!this.entity.messages.some(m => m.id === msg.id)) this.entity.messages.push(msg);
+        }
         this.chatMessages.scrollTop = this.chatMessages.scrollHeight;
-        this._clearInput();
     }
 
     updateMessage(msg) {
@@ -467,7 +484,7 @@ class ChatView {
         div.className = 'chat-message';
         const messageDiv = document.createElement('div');
         messageDiv.className = 'chat-message-div';
-        const textSpan = document.createElement('span');
+        const textSpan = document.createElement('div');
         textSpan.className = 'chat-text';
         textSpan.innerHTML = this.linkify(html);
         messageDiv.appendChild(textSpan);
@@ -485,7 +502,7 @@ class ChatView {
         const messageDiv = document.createElement('div');
         messageDiv.className = `chat-message-div${msg.visibility ? '' : ' invisible'}`;
 
-        const textSpan = document.createElement('span');
+        const textSpan = document.createElement('div');
         textSpan.className = `chat-text${msg.visibility ? '' : ' invisible'}`;
         textSpan.innerHTML = this.linkify(msg.text);
         messageDiv.appendChild(textSpan);
@@ -507,8 +524,6 @@ class ChatView {
         messageDiv.appendChild(bottom);
         div.appendChild(messageDiv);
         this.chatMessages.appendChild(div);
-
-        this.entity.messages.push(msg);
     }
 
     _isMessageVisible(msg) {
@@ -530,19 +545,19 @@ class ChatView {
         this.messageMenu.classList.remove('hidden');
 
         const items = [
-            { icon: '✏️', text: t('chat.menu_edit'),   action: () => this._editMessage(msg.id, markerId) },
+            { icon: 'edit', text: t('chat.menu_edit'),   action: () => this._editMessage(msg.id, markerId) },
             {
-                icon: msg.visibility ? '🚫' : '👁️',
+                icon: msg.visibility ? 'eye-off' : 'eye',
                 text: msg.visibility ? t('chat.menu_hide') : t('chat.menu_show'),
                 action: () => this.onUpdateVisibility(msg.id, !msg.visibility),
             },
-            { icon: '🗑️', text: t('chat.menu_delete'), action: () => this.onDeleteMessage(msg.id) },
+            { icon: 'trash', text: t('chat.menu_delete'), action: () => this.onDeleteMessage(msg.id) },
         ];
 
         items.forEach(item => {
             const el = document.createElement('div');
             el.className = 'context-menu-item';
-            el.innerHTML = `<span>${item.icon || ''}</span> ${escapeHtml(item.text)}`;
+            el.innerHTML = `<span data-icon="${item.icon}"></span> ${escapeHtml(item.text)}`;
             el.addEventListener('click', (e) => {
                 e.stopPropagation();
                 item.action();
@@ -578,18 +593,18 @@ class ChatView {
         btns.className = 'message-edit-buttons';
 
         const cancelBtn = document.createElement('button');
-        cancelBtn.className = 'message-edit-cancel';
-        cancelBtn.textContent = '✖';
+        cancelBtn.className = 'message-edit-cancel icon-btn';
+        cancelBtn.dataset.icon = 'x';
         cancelBtn.title = t('chat.edit_cancel_title');
 
         const saveBtn = document.createElement('button');
-        saveBtn.className = 'message-edit-save';
-        saveBtn.textContent = '✔';
+        saveBtn.className = 'message-edit-save icon-btn confirm';
+        saveBtn.dataset.icon = 'check';
         saveBtn.title = t('chat.edit_save_title');
 
         const prevText = textSpan.innerHTML;
         textSpan.contentEditable = 'true';
-        textSpan.innerHTML = msg.text + '\u200B';
+        textSpan.innerHTML = this.linkify(msg.text);
 
         cancelBtn.addEventListener('click', (e) => {
             e.stopPropagation();
@@ -601,7 +616,7 @@ class ChatView {
             e.stopPropagation();
             this._hideFormatToolbar();
             const newHtml = this.sanitizeHtml(textSpan.innerHTML).trim();
-            if (!newHtml) { this._removeEditBtns(messageId, prevText); return; }
+            if (!this._hasMeaningfulContent(newHtml)) { this._removeEditBtns(messageId, prevText); return; }
             this.onUpdateText(messageId, newHtml);
         });
 
@@ -611,6 +626,7 @@ class ChatView {
         messageEl.appendChild(btnsContainer);
 
         textSpan.focus();
+        this._placeCaretAtEnd(textSpan);
         this._lastFormatTarget = textSpan;
     }
 
@@ -709,16 +725,15 @@ class ChatView {
             case 'bold':      document.execCommand('bold'); break;
             case 'italic':    document.execCommand('italic'); break;
             case 'underline': document.execCommand('underline'); break;
+            case 'quote': this._toggleQuote(target); break;
+            case 'ul':    document.execCommand('insertUnorderedList'); break;
+            case 'ol':    document.execCommand('insertOrderedList'); break;
             case 'link':  this._openLinkDialog(); return;
             case 'image': this._openImageDialog(); return;
             case 'copy':  document.execCommand('copy'); this._hideFormatToolbar(); return;
             case 'cut':   document.execCommand('cut');  this._hideFormatToolbar(); return;
             case 'paste':
-                if (navigator.clipboard && navigator.clipboard.readText) {
-                    navigator.clipboard.readText()
-                        .then(text => document.execCommand('insertText', false, text))
-                        .catch(() => {});
-                }
+                this._pasteFromClipboard();
                 return;
             case 'clear': document.execCommand('removeFormat'); break;
         }
@@ -739,6 +754,8 @@ class ChatView {
 
         this._linkSelectedMap  = null;
         this._linkSelectedNote = null;
+        this._linkSelectedMarker = null;
+        if (this.linkMarkerFilter) this.linkMarkerFilter.value = '';
 
         if (this.linkDialogUrl)  this.linkDialogUrl.value  = '';
         if (this.linkDialogText) this.linkDialogText.value = selectedText;  // ← вернули
@@ -769,6 +786,9 @@ class ChatView {
         } else if (tab === 'note') {
             this._ensureAppList('note').then(() => this._renderLinkList('note'));
             setTimeout(() => this.linkNoteFilter?.focus(), 30);
+        } else if (tab === 'marker') {
+            this._renderLinkList('marker');
+            setTimeout(() => this.linkMarkerFilter?.focus(), 30);
         } else {
             setTimeout(() => this.linkDialogUrl?.focus(), 30);
         }
@@ -785,6 +805,8 @@ class ChatView {
             enabled = !!this._linkSelectedMap;
         } else if (this._linkDialogTab === 'note') {
             enabled = !!this._linkSelectedNote;
+        } else if (this._linkDialogTab === 'marker') {
+            enabled = !!this._linkSelectedMarker;
         }
         this.linkDialogOk.disabled = !enabled;
     }
@@ -850,54 +872,61 @@ class ChatView {
     }
 
     _renderLinkList(type) {
-        const listEl   = type === 'map' ? this.linkMapList  : this.linkNoteList;
-        const filterEl = type === 'map' ? this.linkMapFilter : this.linkNoteFilter;
+        const listEl   = { map: this.linkMapList, note: this.linkNoteList, marker: this.linkMarkerList }[type];
+        const filterEl = { map: this.linkMapFilter, note: this.linkNoteFilter, marker: this.linkMarkerFilter }[type];
         if (!listEl) return;
 
-        const cache = type === 'map' ? this._mapsCache : this._notesCache;
-        const loading = type === 'map' ? this._mapsLoading : this._notesLoading;
+        const message = (key) =>
+            `<div class="link-dialog-list-empty">${escapeHtml(t(key))}</div>`;
 
-        if (loading || cache === null) {
-            listEl.innerHTML = `<div class="link-dialog-list-empty">${escapeHtml(t('chat.link_loading'))}</div>`;
-            return;
-        }
-        if (!cache || cache.length === 0) {
-            listEl.innerHTML = `<div class="link-dialog-list-empty">${
-                escapeHtml(t(type === 'map' ? 'chat.link_map_empty' : 'chat.link_note_empty'))
-            }</div>`;
-            return;
+        let cache;
+        if (type === 'marker') {
+            cache = this.getMarkers ? this.getMarkers() : [];
+        } else {
+            cache = type === 'map' ? this._mapsCache : this._notesCache;
+            const loading = type === 'map' ? this._mapsLoading : this._notesLoading;
+            if (loading || cache === null) {
+                listEl.innerHTML = message('chat.link_loading');
+                return;
+            }
         }
 
         const q = (filterEl?.value || '').trim().toLowerCase();
         const filtered = q
-            ? cache.filter(item => (item.title || '').toLowerCase().includes(q))
+            ? cache.filter(item => this._appLinkLabel(type, item).toLowerCase().includes(q))
             : cache;
 
         if (filtered.length === 0) {
-            listEl.innerHTML = `<div class="link-dialog-list-empty">${escapeHtml(t('chat.link_map_empty'))}</div>`;
+            listEl.innerHTML = message(`chat.link_${type}_empty`);
             return;
         }
 
-        const selected = type === 'map' ? this._linkSelectedMap : this._linkSelectedNote;
+        const selected = this._getSelectedLink(type);
 
         listEl.innerHTML = '';
         filtered.forEach(item => {
             const row = document.createElement('div');
             row.className = 'link-dialog-item';
             if (selected && selected.id === item.id) row.classList.add('selected');
-            row.textContent = item.title || (type === 'map'
-                ? t('chat.app_link_map_default',  { id: item.id })
-                : t('chat.app_link_note_default', { id: item.id })
-            );
+            row.textContent = this._appLinkLabel(type, item);
             row.title = row.textContent;
             row.addEventListener('click', () => {
-                if (type === 'map') this._linkSelectedMap  = item;
-                else                this._linkSelectedNote = item;
+                if (type === 'map')       this._linkSelectedMap    = item;
+                else if (type === 'note') this._linkSelectedNote   = item;
+                else                      this._linkSelectedMarker = item;
                 this._renderLinkList(type);
                 this._updateLinkOkState();
             });
             listEl.appendChild(row);
         });
+    }
+
+    _getSelectedLink(type) {
+        return { map: this._linkSelectedMap, note: this._linkSelectedNote, marker: this._linkSelectedMarker }[type];
+    }
+
+    _appLinkLabel(type, item) {
+        return item.title || t(`chat.app_link_${type}_default`, { id: item.id });
     }
 
     /* ---------- вставка ---------- */
@@ -913,10 +942,8 @@ class ChatView {
             a.rel = 'noopener noreferrer';
             a.textContent = text;
             this._insertNodeAtLinkRange(a);
-        } else if (this._linkDialogTab === 'map' && this._linkSelectedMap) {
-            this._insertAppLinkButton('map', this._linkSelectedMap);
-        } else if (this._linkDialogTab === 'note' && this._linkSelectedNote) {
-            this._insertAppLinkButton('note', this._linkSelectedNote);
+        } else if (this._getSelectedLink(this._linkDialogTab)) {
+            this._insertAppLinkButton(this._linkDialogTab, this._getSelectedLink(this._linkDialogTab));
         } else {
             return;
         }
@@ -932,11 +959,7 @@ class ChatView {
         btn.setAttribute('contenteditable', 'false');
 
         const custom = (this.linkDialogText.value || '').trim();
-        const fallback = item.title || (type === 'map'
-            ? t('chat.app_link_map_default',  { id: item.id })
-            : t('chat.app_link_note_default', { id: item.id })
-        );
-        btn.textContent = custom || fallback;
+        btn.textContent = custom || this._appLinkLabel(type, item);
 
         this._insertNodeAtLinkRange(btn);
     }
@@ -946,7 +969,7 @@ class ChatView {
         const range = this._linkSavedRange;
         if (range) {
             try {
-                if (range.startContainer.isConnected) {
+                if (range.startContainer.isConnected && this._isInEditor(range.startContainer)) {
                     const sel = window.getSelection();
                     sel.removeAllRanges();
                     sel.addRange(range);
@@ -954,7 +977,7 @@ class ChatView {
                     range.insertNode(node);
 
                     // Ставим курсор после вставленного узла
-                    const after = document.createTextNode('\u200B');
+                    const after = document.createTextNode('\u00A0');
                     if (node.parentNode) {
                         node.parentNode.insertBefore(after, node.nextSibling);
                         const newRange = document.createRange();
@@ -980,8 +1003,9 @@ class ChatView {
 
         if (target) {
             target.focus();
-            target.appendChild(node);
-            target.appendChild(document.createTextNode('\u200B'));
+            const box = target.lastElementChild?.tagName === 'P' ? target.lastElementChild : target;
+            box.appendChild(node);
+            box.appendChild(document.createTextNode('\u00A0'));
         }
     }
 
@@ -990,6 +1014,7 @@ class ChatView {
         this._linkSavedRange = null;
         this._linkSelectedMap = null;
         this._linkSelectedNote = null;
+        this._linkSelectedMarker = null;
         this._linkDialogTab = 'url';
         if (this.linkDialogUrl)  this.linkDialogUrl.value  = '';
         if (this.linkDialogText) this.linkDialogText.value = '';
@@ -1010,7 +1035,9 @@ class ChatView {
     _openAppLink(btn) {
         const type = btn.dataset.appType;
         const id   = Number(btn.dataset.appId);
-        if (!type || !id || (type !== 'map' && type !== 'note')) return;
+        if (!type || !id) return;
+        if (type === 'marker') { this.onOpenMarker(id); return; }
+        if (type !== 'map' && type !== 'note') return;
         const href = this._buildAppUrl(type, id);
         window.open(href, '_blank', 'noopener');
     }
@@ -1274,146 +1301,454 @@ class ChatView {
         .replace(/<\/?(html|head|body)\b[^>]*>/gi, '');    // развёрнутые обёртки
 }
 
-    _normalizeTextNodes(root) {
-        const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
-        let node;
-        while ((node = walker.nextNode())) {
-            node.textContent = node.textContent
-                // zero-width и BOM
-                .replace(/[\u200B\uFEFF\u00AD]/g, '')
-                // NBSP, narrow NBSP, figure space, punctuation space → обычный пробел
-                .replace(/[\u00A0\u202F\u2007\u2008]/g, ' ')
-                // en/em/thin/hair/ideographic spaces → обычный пробел
-                .replace(/[\u2000-\u200A\u3000]/g, ' ');
-        }
-    }
-
-    _trimEdges(root) {
-        // Убираем ведущие <br>
-        while (root.firstChild) {
-            const c = root.firstChild;
-            if (c.nodeType === 1 && c.tagName === 'BR') { c.remove(); continue; }
-            if (c.nodeType === 3 && c.textContent.trim() === '') { c.remove(); continue; }
-            break;
-        }
-        // Убираем хвостовые <br>
-        while (root.lastChild) {
-            const c = root.lastChild;
-            if (c.nodeType === 1 && c.tagName === 'BR') { c.remove(); continue; }
-            if (c.nodeType === 3 && c.textContent.trim() === '') { c.remove(); continue; }
-            break;
-        }
-    }
-
     sanitizeHtml(html) {
-        html = this._cleanWordHtml(html);
-        const allowed = {
-            'B': [], 'STRONG': [], 'I': [], 'EM': [], 'U': [], 'BR': [],
-            'A': ['href', 'target', 'rel'],
-            'IMG': ['src', 'alt'],
-            'BUTTON': ['type', 'class', 'data-app-type', 'data-app-id'],
-        };
-        const blockTags = new Set(['DIV', 'P']);
-
-        const doc = new DOMParser().parseFromString('<div>' + html + '</div>', 'text/html');
-        const root = doc.body.firstChild;
-
-        const walk = (node) => {
-            const children = Array.from(node.childNodes);
-            for (const child of children) {
-                if (child.nodeType === 3) continue;
-                if (child.nodeType !== 1) { child.remove(); continue; }
-
-                const tag = child.tagName;
-                if (/^(O|W|M):/i.test(tag)) { child.remove(); continue; }
-                if (blockTags.has(tag)) {
-                    const isFirst = (child === node.firstChild) && (node === root);
-                    walk(child);
-                    const frag = doc.createDocumentFragment();
-                    if (!isFirst) frag.appendChild(doc.createElement('br'));
-                    while (child.firstChild) frag.appendChild(child.firstChild);
-                    child.replaceWith(frag);
-                    continue;
-                }
-                if (!allowed[tag]) {
-                    child.replaceWith(doc.createTextNode(child.textContent));
-                    continue;
-                }
-                for (const attr of Array.from(child.attributes)) {
-                    if (!allowed[tag].includes(attr.name.toLowerCase())) child.removeAttribute(attr.name);
-                }
-                if (tag === 'A') {
-                    const href = child.getAttribute('href') || '';
-                    if (!/^https?:\/\//i.test(href)) child.removeAttribute('href');
-                    else { child.setAttribute('target', '_blank'); child.setAttribute('rel', 'noopener noreferrer'); }
-                }
-                if (tag === 'IMG') {
-                    const src = child.getAttribute('src') || '';
-                    if (!/^https?:\/\//i.test(src)) { child.remove(); continue; }
-                }
-                if (tag === 'BUTTON') {
-                    const appType = child.getAttribute('data-app-type') || '';
-                    const appId   = child.getAttribute('data-app-id')   || '';
-                    const validType = (appType === 'map' || appType === 'note');
-                    const validId   = /^\d+$/.test(appId);
-                    if (!validType || !validId) {
-                        child.replaceWith(doc.createTextNode(child.textContent || ''));
-                        continue;
-                    }
-                    const text = (child.textContent || '').replace(/\s+/g, ' ').trim();
-                    const newBtn = doc.createElement('button');
-                    newBtn.setAttribute('type', 'button');
-                    newBtn.setAttribute('class', 'app-link-btn');
-                    newBtn.setAttribute('data-app-type', appType);
-                    newBtn.setAttribute('data-app-id', appId);
-                    newBtn.setAttribute('contenteditable', 'false');
-                    newBtn.textContent = text;
-                    child.replaceWith(newBtn);
-                    continue;
-                }
-                walk(child);
-            }
-        };
-        walk(root);
-
-        // Удаляем zero-width space
-        const stripZeroWidth = (node) => {
-            const children = Array.from(node.childNodes);
-            for (const child of children) {
-                if (child.nodeType === 3) {
-                    if (child.textContent.includes('\u200B')) {
-                        child.textContent = child.textContent.replace(/\u200B/g, '');
-                        if (child.textContent === '') child.remove();
-                    }
-                } else if (child.nodeType === 1) {
-                    stripZeroWidth(child);
-                }
-            }
-        };
-        stripZeroWidth(root);
-
-        this._normalizeTextNodes(root);
-        this._trimEdges(root);
+        const doc = new DOMParser().parseFromString(
+            '<div>' + this._cleanWordHtml(html) + '</div>', 'text/html');
+        const root = doc.createElement('div');
+        root.append(...this._toBlocks(this._cleanNodes(doc.body, doc, false), doc));
         return root.innerHTML;
     }
 
-    linkify(text) {
-        const hasHtml = /<(b|strong|i|em|u|a|br|img|button)\b/i.test(text);
-        let result;
-        if (hasHtml) {
-            result = text;
-        } else {
-            const escaped = text
-                .replace(/&/g, '&amp;')
-                .replace(/</g, '&lt;')
-                .replace(/>/g, '&gt;');
-            const urlRegex = /(https?:\/\/[^\s<]+)/g;
-            result = escaped.replace(urlRegex, (url) =>
-                `<a href="${url}" target="_blank" rel="noopener noreferrer">${url}</a>`
-            );
-            result = result.replace(/\r?\n/g, '<br>');
+    /** Переносит только разрешённые узлы. pre = true: переводы строк значимы. */
+    _cleanNodes(parent, doc, pre) {
+        const out = [];
+        const el = (tag, children = []) => {
+            const node = doc.createElement(tag);
+            node.append(...children);
+            return node;
+        };
+        const skip = new Set(['SCRIPT', 'STYLE', 'TEMPLATE', 'META', 'LINK', 'TITLE', 'SVG', 'IFRAME', 'OBJECT']);
+
+        for (const child of parent.childNodes) {
+            if (child.nodeType === 3) {
+                let text = child.textContent
+                    .replace(/[\u200B\uFEFF\u00AD]/g, '')
+                    .replace(/\r\n?/g, '\n');
+                if (!pre) text = text.replace(/[ \t\f]*\n[ \t\n\f]*/g, ' ');
+                text = text.replace(/[\u00A0\u202F\u2000-\u200A\u3000]/g, ' ');
+                if (!pre) { if (text) out.push(doc.createTextNode(text)); continue; }
+                text.split('\n').forEach((line, i) => {
+                    if (i) out.push(el('br'));
+                    if (line) out.push(doc.createTextNode(line));
+                });
+                continue;
+            }
+            if (child.nodeType !== 1) continue;
+
+            const tag = child.tagName.toUpperCase();
+            if (skip.has(tag) || /^(O|W|M):/.test(tag)) continue;
+
+            const style = child.getAttribute('style') || '';
+            const isPre = pre || tag === 'PRE' || /white-space\s*:\s*(pre|break-spaces)/i.test(style);
+            const inner = () => this._cleanNodes(child, doc, isPre);
+
+            if (tag === 'BR') { out.push(el('br')); continue; }
+
+            if (tag === 'BUTTON') {
+                const type = child.getAttribute('data-app-type') || '';
+                const id   = child.getAttribute('data-app-id') || '';
+                const text = (child.textContent || '').replace(/\s+/g, ' ').trim();
+                // посторонние кнопки (например «Копировать» из чатов) выбрасываем
+                if (!['map', 'note', 'marker'].includes(type) || !/^\d+$/.test(id)) continue;
+                const btn = el('button', [text]);
+                btn.setAttribute('type', 'button');
+                btn.setAttribute('class', 'app-link-btn');
+                btn.setAttribute('data-app-type', type);
+                btn.setAttribute('data-app-id', id);
+                btn.setAttribute('contenteditable', 'false');
+                out.push(btn);
+                continue;
+            }
+            if (tag === 'A') {
+                const href = child.getAttribute('href') || '';
+                if (!/^https?:\/\//i.test(href)) { out.push(...inner()); continue; }
+                const a = el('a', inner());
+                a.setAttribute('href', href);
+                a.setAttribute('target', '_blank');
+                a.setAttribute('rel', 'noopener noreferrer');
+                out.push(a);
+                continue;
+            }
+            if (tag === 'IMG') {
+                const src = child.getAttribute('src') || '';
+                if (!/^https?:\/\//i.test(src)) continue;
+                const img = el('img');
+                img.setAttribute('src', src);
+                img.setAttribute('alt', child.getAttribute('alt') || '🖼');
+                out.push(img);
+                continue;
+            }
+            if (tag === 'UL' || tag === 'OL') {
+                const items = [];
+                for (const node of inner()) {
+                    if (node.nodeName === 'LI') items.push(node);
+                    else if (/^(UL|OL)$/.test(node.nodeName) && items.length) items.at(-1).append(node);
+                    else if (node.textContent.trim()) items.push(el('li', [node]));
+                }
+                if (items.length) out.push(el(tag.toLowerCase(), items));
+                continue;
+            }
+            if (tag === 'LI') {
+                // внутри пункта абзацы превращаем в переносы строк
+                const content = [];
+                for (const node of inner()) {
+                    if (/^(P|BLOCKQUOTE)$/.test(node.nodeName)) {
+                        if (content.length) content.push(el('br'));
+                        content.push(...node.childNodes);
+                    } else content.push(node);
+                }
+                this._trimInline(content);
+                if (content.length) out.push(el('li', content));
+                continue;
+            }
+            if (tag === 'BLOCKQUOTE') {
+                const blocks = this._toBlocks(inner(), doc);
+                if (blocks.length) out.push(el('blockquote', blocks));
+                continue;
+            }
+            if (/^H[1-6]$/.test(tag)) { out.push(el('p', [el('b', inner())])); continue; }
+            if (/^(P|DIV|PRE|TR|TABLE|SECTION|ARTICLE|HEADER|FOOTER|FIGURE|DL|DT|DD)$/.test(tag)) {
+                const nodes = inner();
+                const hasBlocks = nodes.some(n => this._isBlock(n));
+                if (hasBlocks) out.push(...this._toBlocks(nodes, doc));
+                else if (nodes.length) out.push(el('p', nodes));
+                continue;
+            }
+            if (/^(TD|TH)$/.test(tag)) { out.push(...inner(), doc.createTextNode(' ')); continue; }
+
+            // инлайн: <b style="font-weight:normal"> из Google Docs жирным не считаем
+            let nodes = inner();
+            if (nodes.some(n => this._isBlock(n))) { out.push(...nodes); continue; }
+            const wrap = (name) => { if (nodes.length) nodes = [el(name, nodes)]; };
+            const notBold = /font-weight\s*:\s*(normal|[1-4]00)/i.test(style);
+            if (/^(B|STRONG)$/.test(tag) && !notBold) wrap(tag.toLowerCase());
+            else if (/^(I|EM|U)$/.test(tag)) wrap(tag.toLowerCase());
+            else {
+                if (/font-weight\s*:\s*(bold|[6-9]00)/i.test(style)) wrap('b');
+                if (/font-style\s*:\s*italic/i.test(style)) wrap('i');
+                if (/text-decoration[^;]*underline/i.test(style)) wrap('u');
+            }
+            out.push(...nodes);
         }
-        return this.sanitizeHtml(result);
+        return out;
+    }
+
+    _isBlock(node) {
+        return /^(P|BLOCKQUOTE|UL|OL|LI)$/.test(node.nodeName);
+    }
+
+    /** Оборачивает «голый» инлайн в <p>, убирает пустые абзацы. */
+    _toBlocks(nodes, doc) {
+        const blocks = [];
+        let inline = [];
+        let list = null;
+        const flush = () => {
+            this._trimInline(inline);
+            if (inline.length) {
+                const p = doc.createElement('p');
+                p.append(...inline);
+                blocks.push(p);
+            }
+            inline = [];
+        };
+        for (const node of nodes) {
+            if (node.nodeName === 'LI') {
+                flush();
+                if (!list) { list = doc.createElement('ul'); blocks.push(list); }
+                list.append(node);
+                continue;
+            }
+            // пробелы между тегами (в т.ч. от Jsoup) не разрывают список
+            if (node.nodeType === 3 && !node.textContent.trim() && !inline.length) continue;
+            list = null;
+            if (node.nodeName === 'P') {
+                flush();
+                const content = [...node.childNodes];
+                this._trimInline(content);
+                node.replaceChildren(...content);
+                if (content.length) blocks.push(node);
+            } else if (this._isBlock(node)) {
+                flush();
+                blocks.push(node);
+            } else {
+                inline.push(node);
+            }
+        }
+        flush();
+        return blocks;
+    }
+
+    /** Убирает пробелы и <br> по краям строки/абзаца. */
+    _trimInline(nodes) {
+        const empty = (n) => n.nodeName === 'BR' || (n.nodeType === 3 && !n.textContent.trim());
+        while (nodes.length && empty(nodes[0])) nodes.shift();
+        while (nodes.length && empty(nodes.at(-1))) nodes.pop();
+    }
+
+    linkify(text) {
+        const hasHtml = /<(b|strong|i|em|u|a|br|img|button|p|div|span|ul|ol|li|blockquote|h[1-6])\b/i.test(text);
+        return this.sanitizeHtml(hasHtml ? text : this._textToHtml(text));
+    }
+
+    /** Простой текст -> абзацы. markdown = true: списки, цитаты, заголовки, **жирный**. */
+    _textToHtml(text, markdown = false) {
+        const inline = (line) => {
+            let s = line.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+            if (markdown) s = s.replace(/\*\*(.+?)\*\*/g, '<b>$1</b>');
+            return s.replace(/https?:\/\/[^\s<]+/g, (url) => `<a href="${url.replace(/"/g, '%22')}">${url}</a>`);
+        };
+        const lines = text.replace(/\r\n?/g, '\n').split('\n');
+        let html = '';
+        let para = [];
+        const lists = [];   // стек открытых списков: {tag, indent}
+        const flush = () => {
+            if (para.length) html += `<p>${para.join('<br>')}</p>`;
+            para = [];
+        };
+        const closeLists = (indent = -1) => {
+            while (lists.length && lists.at(-1).indent > indent) html += `</li></${lists.pop().tag}>`;
+        };
+
+        for (let i = 0; i < lines.length; i++) {
+            const line = lines[i];
+            if (!markdown) {
+                if (line.trim()) para.push(inline(line)); else flush();
+                continue;
+            }
+            if (/^\s*```/.test(line) || /^\s*([-*_])(\s*\1){2,}\s*$/.test(line)) { flush(); closeLists(); continue; }
+            if (!line.trim()) {
+                flush();
+                // пустая строка между пунктами не разрывает список
+                const next = lines.slice(i + 1).find(l => l.trim()) || '';
+                if (!/^\s*([-*•+]|\d+[.)])\s+/.test(next)) closeLists();
+                continue;
+            }
+            const item = line.match(/^(\s*)([-*•+]|\d+[.)])\s+(.*)$/);
+            if (item) {
+                flush();
+                const indent = item[1].length;
+                const tag = /\d/.test(item[2]) ? 'ol' : 'ul';
+                closeLists(indent);
+                let top = lists.at(-1);
+                if (top && top.indent === indent && top.tag !== tag) {
+                    html += `</li></${lists.pop().tag}>`;
+                    top = lists.at(-1);
+                }
+                if (top && top.indent === indent) html += '</li>';
+                else { lists.push({ tag, indent }); html += `<${tag}>`; }
+                html += `<li>${inline(item[3])}`;
+                continue;
+            }
+            if (lists.length && /^\s/.test(line)) { html += `<br>${inline(line.trim())}`; continue; }
+            closeLists();
+            if (/^\s*>/.test(line)) {
+                flush();
+                const quote = [];
+                while (i < lines.length && /^\s*>/.test(lines[i])) quote.push(lines[i++].replace(/^\s*>\s?/, ''));
+                i--;
+                html += `<blockquote>${this._textToHtml(quote.join('\n'), true)}</blockquote>`;
+                continue;
+            }
+            const heading = line.match(/^\s*#{1,6}\s+(.*)$/);
+            if (heading) { flush(); html += `<p><b>${inline(heading[1])}</b></p>`; continue; }
+            para.push(inline(line));
+        }
+        flush();
+        closeLists();
+        return html;
+    }
+
+    /* ====================== Редактор ====================== */
+
+    _insertPasted(html, text) {
+        // HTML без абзацев/списков (только <span>) часто теряет строки — тогда берём текст
+        const structured = /<(p|div|br|ul|ol|li|blockquote|h[1-6]|pre|table)\b/i.test(html || '');
+        const useHtml = html && (structured || !/\n/.test((text || '').trim()));
+        let clean = useHtml
+            ? this.sanitizeHtml(html)
+            : this.sanitizeHtml(this._textToHtml(text || '', true));
+        if (!clean) return;
+
+        const box = document.createElement('div');
+        box.innerHTML = clean;
+        // ссылки на маркеры имеют смысл только на карте
+        if (!this.getMarkers) {
+            box.querySelectorAll('[data-app-type="marker"]').forEach(b => b.replaceWith(b.textContent));
+        }
+        // один абзац вставляем «в строку», чтобы не разрывать текущий
+        const single = box.children.length === 1 && box.firstElementChild.tagName === 'P';
+        clean = single ? box.firstElementChild.innerHTML : box.innerHTML;
+        document.execCommand('insertHTML', false, clean);
+    }
+
+    async _pasteFromClipboard() {
+        let html = '', text = '';
+        try {
+            if (navigator.clipboard.read) {
+                for (const item of await navigator.clipboard.read()) {
+                    if (item.types.includes('text/html'))  html = await (await item.getType('text/html')).text();
+                    if (item.types.includes('text/plain')) text = await (await item.getType('text/plain')).text();
+                }
+            } else {
+                text = await navigator.clipboard.readText();
+            }
+        } catch (e) {
+            console.warn('Clipboard is not available:', e);
+            return;
+        }
+        this._insertPasted(html, text);
+    }
+
+    _isInEditor(node) {
+        const el = node.nodeType === 3 ? node.parentElement : node;
+        return !!el?.closest('[contenteditable="true"]');
+    }
+
+    _placeCaretAtEnd(el) {
+        const range = document.createRange();
+        let box = el;
+        while (box.lastElementChild && /^(P|UL|OL|LI|BLOCKQUOTE)$/.test(box.lastElementChild.tagName)) {
+            box = box.lastElementChild;
+        }
+        range.selectNodeContents(box);
+        range.collapse(false);
+        const sel = window.getSelection();
+        sel.removeAllRanges();
+        sel.addRange(range);
+    }
+
+    _handleBeforeInput(e) {
+        const sel = window.getSelection();
+        if (!sel.rangeCount || !sel.isCollapsed) return;
+        const editor = e.target.closest?.('[contenteditable="true"]');
+        if (!editor) return;
+        const range = sel.getRangeAt(0);
+
+        if (e.inputType === 'deleteContentBackward' || e.inputType === 'deleteContentForward') {
+            const btn = this._adjacentAppLink(range, editor, e.inputType === 'deleteContentBackward');
+            if (btn) {
+                e.preventDefault();
+                btn.remove();
+            }
+            return;
+        }
+        // Enter на пустой строке в цитате — выход из цитаты
+        if (e.inputType === 'insertParagraph') {
+            const start = range.startContainer;
+            const el = start.nodeType === 3 ? start.parentElement : start;
+            const quote = el.closest('blockquote');
+            if (!quote || !editor.contains(quote) || el.closest('li')) return;
+            const line = el.closest('p, div');
+            if (!line || line === editor || !quote.contains(line)) return;
+            if (line.textContent.trim() || line.querySelector('img, button')) return;
+            e.preventDefault();
+            const p = document.createElement('p');
+            p.innerHTML = '<br>';
+            quote.after(p);
+            line.remove();
+            if (!quote.textContent.trim() && !quote.querySelector('img, button')) quote.remove();
+            range.setStart(p, 0);
+            range.collapse(true);
+            sel.removeAllRanges();
+            sel.addRange(range);
+        }
+    }
+
+    /** Кнопка-ссылка вплотную к каретке (пустые/zero-width узлы пропускаются). */
+    _adjacentAppLink(range, editor, backward) {
+        let node = range.startContainer;
+        let offset = range.startOffset;
+        let next;
+        if (node.nodeType === 3) {
+            const rest = backward ? node.textContent.slice(0, offset) : node.textContent.slice(offset);
+            if (rest.replace(/\u200B/g, '')) return null;
+            next = backward ? node.previousSibling : node.nextSibling;
+        } else {
+            next = node.childNodes[backward ? offset - 1 : offset];
+        }
+        while (true) {
+            while (!next) {
+                if (node === editor || /^(P|LI|BLOCKQUOTE|DIV)$/.test(node.nodeName)) return null;
+                next = backward ? node.previousSibling : node.nextSibling;
+                node = node.parentNode;
+            }
+            if (next.nodeType === 3 && !next.textContent.replace(/\u200B/g, '')) {
+                next = backward ? next.previousSibling : next.nextSibling;
+                if (!next) return null;
+                continue;
+            }
+            if (next.nodeType !== 1) return null;
+            if (next.classList.contains('app-link-btn')) return next;
+            if (/^(B|STRONG|I|EM|U)$/.test(next.tagName)) {
+                node = next;
+                next = backward ? next.lastChild : next.firstChild;
+                continue;
+            }
+            return null;
+        }
+    }
+
+    /** Первый Enter: набранное до него тоже должно стать абзацем. */
+    _wrapLooseStart(editor) {
+        const loose = [];
+        for (const node of editor.childNodes) {
+            if (/^(P|DIV|UL|OL|BLOCKQUOTE)$/.test(node.nodeName)) break;
+            loose.push(node);
+        }
+        if (!loose.length || loose.length === editor.childNodes.length) return;
+        const p = document.createElement('p');
+        editor.insertBefore(p, loose[0]);
+        p.append(...loose);
+    }
+
+    _toggleQuote(editor) {
+        const sel = window.getSelection();
+        if (!sel.rangeCount || !editor.contains(sel.getRangeAt(0).startContainer)) {
+            this._placeCaretAtEnd(editor);
+        }
+        const range = sel.getRangeAt(0);
+        const { startContainer, startOffset, endContainer, endOffset } = range;
+        const elementOf = (n) => n.nodeType === 3 ? n.parentElement : n;
+        const quote = elementOf(startContainer).closest('blockquote');
+
+        if (quote && editor.contains(quote)) {
+            quote.replaceWith(...quote.childNodes);
+        } else {
+            const nodes = [...editor.childNodes];
+            const topIndex = (container, offset) => {
+                if (container === editor) return Math.min(offset, nodes.length - 1);
+                let n = container;
+                while (n.parentNode !== editor) n = n.parentNode;
+                return nodes.indexOf(n);
+            };
+            const isBlock = (n) => /^(P|DIV|UL|OL|BLOCKQUOTE)$/.test(n.nodeName);
+            let from = Math.max(topIndex(startContainer, startOffset), 0);
+            let to = Math.max(topIndex(endContainer, endOffset), from);
+            // «голую» строку берём целиком
+            while (from > 0 && nodes[from] && !isBlock(nodes[from]) && !isBlock(nodes[from - 1]) && nodes[from - 1].nodeName !== 'BR') from--;
+            while (to < nodes.length - 1 && !isBlock(nodes[to]) && !isBlock(nodes[to + 1]) && nodes[to + 1].nodeName !== 'BR') to++;
+
+            const wrapper = document.createElement('blockquote');
+            const picked = nodes.slice(from, to + 1);
+            if (picked.length) editor.insertBefore(wrapper, picked[0]);
+            else editor.append(wrapper);
+            if (picked.some(isBlock)) wrapper.append(...picked);
+            else {
+                const p = document.createElement('p');
+                p.append(...picked);
+                if (!p.textContent && !p.querySelector('img, button')) p.innerHTML = '<br>';
+                wrapper.append(p);
+            }
+        }
+
+        if (startContainer.isConnected && editor.contains(startContainer) && startContainer !== editor) {
+            range.setStart(startContainer, startOffset);
+            range.setEnd(endContainer, endOffset);
+            sel.removeAllRanges();
+            sel.addRange(range);
+        } else {
+            this._placeCaretAtEnd(editor);
+        }
     }
 
     /* ====================== Размер ====================== */
@@ -1422,7 +1757,7 @@ class ChatView {
         this.root.classList.toggle('expanded');
         if (this.expandBtn) {
             const expanded = this.root.classList.contains('expanded');
-            this.expandBtn.textContent = expanded ? '-' : '⤢';
+            this.expandBtn.dataset.icon = expanded ? 'collapse' : 'expand';
             this.expandBtn.title = expanded
                 ? t('chat.collapse_title')
                 : t('chat.expand_title');

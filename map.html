@@ -6,6 +6,7 @@
     <title data-i18n="app.name">The Lazy DM's Notes</title>
     <link rel="stylesheet" href="./css/chat-view.css">
     <link rel="stylesheet" href="./css/map_styles.css">
+    <link rel="stylesheet" href="./css/ui.css">
     <link rel="icon" href="./icons/yellow_dragon_sleep.ico" type="image/x-icon">
 </head>
 <body>
@@ -93,12 +94,14 @@
                     <div class="view-modal-header">
                         <h3 id="viewModalTitle" data-i18n="map.general_info_title_short">General information</h3>
                         <div class="view-modal-controls">
-                            <button id="editViewModal" class="view-modal-btn"
-                                    data-i18n-title="map.edit" title="Edit">✏️</button>
-                            <button id="expandViewModal" class="view-modal-btn"
-                                    data-i18n-title="map.expand" title="Expand">⤢</button>
-                            <button id="closeViewModal" class="view-modal-btn"
-                                    data-i18n-title="map.close" title="Close">✖</button>
+                            <button type="button" id="markerVisibilityBtn" class="icon-btn hidden" data-icon="eye"
+                                    data-i18n-title="map.notification_visibility_all" title="Marker visibility"></button>
+                            <button type="button" id="editViewModal" class="icon-btn" data-icon="edit"
+                                    data-i18n-title="map.edit" title="Edit"></button>
+                            <button type="button" id="expandViewModal" class="icon-btn" data-icon="expand"
+                                    data-i18n-title="map.expand" title="Expand"></button>
+                            <button type="button" id="closeViewModal" class="icon-btn" data-icon="x"
+                                    data-i18n-title="map.close" title="Close"></button>
                         </div>
                     </div>
                     <div class="view-modal-body">
@@ -109,13 +112,16 @@
                                 <button class="format-btn" data-format="italic" data-i18n-title="map.format_italic" title="Italic (Ctrl+I)"><i>I</i></button>
                                 <button class="format-btn" data-format="underline" data-i18n-title="map.format_underline" title="Underline (Ctrl+U)"><u>U</u></button>
                                 <span class="format-sep"></span>
-                                <button class="format-btn" data-format="link" data-i18n-title="map.format_link" title="Link">🔗</button>
-                                <button class="format-btn" data-format="image" data-i18n-title="map.format_image" title="Image by URL">🖼️</button>
+                                <button class="format-btn" data-format="quote" data-i18n-title="map.format_quote" title="Quote" data-icon="quote"></button>
+                                <button class="format-btn" data-format="ul" data-i18n-title="map.format_list" title="Bulleted list" data-icon="ul"></button>
+                                <button class="format-btn" data-format="ol" data-i18n-title="map.format_numbered" title="Numbered list" data-icon="ol"></button>
+                                <button class="format-btn" data-format="link" data-i18n-title="map.format_link" title="Link" data-icon="link"></button>
+                                <button class="format-btn" data-format="image" data-i18n-title="map.format_image" title="Image by URL" data-icon="image"></button>
                                 <span class="format-sep"></span>
-                                <button class="format-btn" data-format="copy" data-i18n-title="map.format_copy" title="Copy">📋</button>
-                                <button class="format-btn" data-format="cut" data-i18n-title="map.format_cut" title="Cut">✂️</button>
-                                <button class="format-btn" data-format="paste" data-i18n-title="map.format_paste" title="Paste">📥</button>
-                                <button class="format-btn" data-format="clear" data-i18n-title="map.format_clear" title="Clear formatting">⌫</button>
+                                <button class="format-btn" data-format="copy" data-i18n-title="map.format_copy" title="Copy" data-icon="copy"></button>
+                                <button class="format-btn" data-format="cut" data-i18n-title="map.format_cut" title="Cut" data-icon="cut"></button>
+                                <button class="format-btn" data-format="paste" data-i18n-title="map.format_paste" title="Paste" data-icon="paste"></button>
+                                <button class="format-btn" data-format="clear" data-i18n-title="map.format_clear" title="Clear formatting" data-icon="clear"></button>
                             </div>
                             <div class="chat-input-row">
                                 <div id="chatInput" class="chat-input-resizable" contenteditable="true"></div>
@@ -132,7 +138,7 @@
                 <div class="edit-panel hidden" id="editPanel">
                     <div class="edit-panel-header">
                         <h3 data-i18n="map.edit_marker_title">Edit marker</h3>
-                        <button class="close-panel-btn" id="closeEditPanel">✖</button>
+                        <button type="button" class="icon-btn" id="closeEditPanel" data-icon="x" data-i18n-title="map.close" title="Close"></button>
                     </div>
                     <div class="edit-panel-content">
                         <div class="edit-panel-title-row">
@@ -155,9 +161,9 @@
                             <h4 data-i18n="map.appearance">Appearance</h4>
                             <div class="current-color-shape">
                                 <div class="visibility-picker-mini">
-                                    <button id="changeMarkerVisibility" disabled
+                                    <button id="changeMarkerVisibility" type="button" class="icon-btn" data-icon="eye" disabled
                                             data-i18n-title="map.notification_visibility_all"
-                                            title="Marker will be visible to everyone">👁️</button>
+                                            title="Marker will be visible to everyone"></button>
                                 </div>
                                 <div class="color-picker-mini">
                                     <label data-i18n="map.color_label">Color:</label>
@@ -183,8 +189,8 @@
                         </div>
 
                         <div class="form-buttons">
-                            <button id="cancelNote" disabled data-i18n="map.cancel_button">❌ Cancel</button>
-                            <button id="saveNote" disabled data-i18n="map.save_button">💾 Save</button>
+                            <button id="cancelNote" class="btn" disabled data-i18n="map.cancel_button">Cancel</button>
+                            <button id="saveNote" class="btn btn-primary" disabled data-i18n="map.save_button">Save</button>
                         </div>
                     </div>
                 </div>
@@ -193,7 +199,7 @@
             <div class="markers-panel hidden" id="markersPanel">
                 <div class="markers-panel-header">
                     <h3 data-i18n="map.markers_panel_title">Markers list</h3>
-                    <button class="close-panel-btn" id="closeMarkersPanel">✖</button>
+                    <button type="button" class="icon-btn" id="closeMarkersPanel" data-icon="x" data-i18n-title="map.close" title="Close"></button>
                 </div>
                 <div class="markers-panel-content">
                     <div id="markersList" class="markers-list"></div>
@@ -207,7 +213,7 @@
         <div class="modal-content">
             <div class="modal-header">
                 <h2 data-i18n="map.settings_title">Marker settings</h2>
-                <span class="close-modal close-settings">&times;</span>
+                <button type="button" class="icon-btn close-settings" data-icon="x" data-i18n-title="map.close" title="Close"></button>
             </div>
             <div class="modal-body">
                 <div class="settings-section">
@@ -288,8 +294,8 @@
                     </small>
                 </div>
                 <div class="settings-actions">
-                    <button id="saveDefaultSettings" class="settings-btn primary" data-i18n="common.save">Save</button>
-                    <button id="resetMarkerSettings" class="settings-btn" data-i18n="common.cancel">Reset</button>
+                    <button id="saveDefaultSettings" class="btn btn-primary" data-i18n="common.save">Save</button>
+                    <button id="resetMarkerSettings" class="btn" data-i18n="common.reset">Reset</button>
                 </div>
             </div>
         </div>
@@ -300,7 +306,7 @@
         <div class="help-modal-content">
             <div class="help-modal-header">
                 <h3 data-i18n="map.help_title">Usage help</h3>
-                <button class="close-panel-btn" id="close-help">✖</button>
+                <button type="button" class="icon-btn" id="close-help" data-icon="x" data-i18n-title="map.close" title="Close"></button>
             </div>
             <div class="help-modal-body">
                 <h4 data-i18n="map.help_notes_title">🎯 Working with notes</h4>
@@ -332,8 +338,8 @@
             <div class="view-modal-header">
                 <h3 id="imageSourceTitle" data-i18n="map.image_source_title">Background image</h3>
                 <div class="view-modal-controls">
-                    <button id="closeImageSource" class="view-modal-btn"
-                            data-i18n-title="map.close" title="Close">✖</button>
+                    <button type="button" id="closeImageSource" class="icon-btn" data-icon="x"
+                                    data-i18n-title="map.close" title="Close"></button>
                 </div>
             </div>
             <div class="view-modal-body">
@@ -342,7 +348,7 @@
                     <textarea id="imageSourceInput"
                               data-i18n-placeholder="map.image_source_placeholder"
                               placeholder="Paste the image URL..." class="chat-input" rows="1"></textarea>
-                    <button id="imageSourceSaveBtn" class="view-modal-btn primary" data-i18n="map.image_source_load">Load</button>
+                    <button id="imageSourceSaveBtn" class="btn btn-primary" data-i18n="map.image_source_load">Load</button>
                 </div>
             </div>
         </div>
@@ -354,13 +360,16 @@
         <button class="format-btn" data-format="italic" data-i18n-title="map.format_italic" title="Italic (Ctrl+I)"><i>I</i></button>
         <button class="format-btn" data-format="underline" data-i18n-title="map.format_underline" title="Underline (Ctrl+U)"><u>U</u></button>
         <span class="format-sep"></span>
-        <button class="format-btn" data-format="link" data-i18n-title="map.format_link" title="Link">🔗</button>
-        <button class="format-btn" data-format="image" data-i18n-title="map.format_image" title="Image by URL">🖼️</button>
+        <button class="format-btn" data-format="quote" data-i18n-title="map.format_quote" title="Quote" data-icon="quote"></button>
+        <button class="format-btn" data-format="ul" data-i18n-title="map.format_list" title="Bulleted list" data-icon="ul"></button>
+        <button class="format-btn" data-format="ol" data-i18n-title="map.format_numbered" title="Numbered list" data-icon="ol"></button>
+        <button class="format-btn" data-format="link" data-i18n-title="map.format_link" title="Link" data-icon="link"></button>
+        <button class="format-btn" data-format="image" data-i18n-title="map.format_image" title="Image by URL" data-icon="image"></button>
         <span class="format-sep"></span>
-        <button class="format-btn" data-format="copy" data-i18n-title="map.format_copy" title="Copy">📋</button>
-        <button class="format-btn" data-format="cut" data-i18n-title="map.format_cut" title="Cut">✂️</button>
-        <button class="format-btn" data-format="paste" data-i18n-title="map.format_paste" title="Paste">📥</button>
-        <button class="format-btn" data-format="clear" data-i18n-title="map.format_clear" title="Clear formatting">⌫</button>
+        <button class="format-btn" data-format="copy" data-i18n-title="map.format_copy" title="Copy" data-icon="copy"></button>
+        <button class="format-btn" data-format="cut" data-i18n-title="map.format_cut" title="Cut" data-icon="cut"></button>
+        <button class="format-btn" data-format="paste" data-i18n-title="map.format_paste" title="Paste" data-icon="paste"></button>
+        <button class="format-btn" data-format="clear" data-i18n-title="map.format_clear" title="Clear formatting" data-icon="clear"></button>
     </div>
 
     <div id="linkDialog" class="link-dialog hidden">
@@ -371,6 +380,7 @@
                 <button type="button" class="link-dialog-tab active" data-link-tab="url"  data-i18n="chat.link_tab_url">URL</button>
                 <button type="button" class="link-dialog-tab"        data-link-tab="map"  data-i18n="chat.link_tab_map">Map</button>
                 <button type="button" class="link-dialog-tab"        data-link-tab="note" data-i18n="chat.link_tab_note">Note</button>
+                <button type="button" class="link-dialog-tab"        data-link-tab="marker" data-i18n="chat.link_tab_marker">Marker</button>
             </div>
 
             <!-- Вкладка «Ссылка» -->
@@ -392,12 +402,19 @@
                 <div id="linkNoteList" class="link-dialog-list"></div>
             </div>
 
+            <!-- Вкладка «Маркер» -->
+            <div class="link-dialog-pane hidden" data-link-pane="marker">
+                <input type="text" id="linkMarkerFilter" class="link-dialog-filter"
+                       data-i18n-placeholder="chat.link_filter_placeholder" placeholder="Search..." />
+                <div id="linkMarkerList" class="link-dialog-list"></div>
+            </div>
+
             <input type="text" id="linkDialogText"
                    data-i18n-placeholder="chat.link_dialog_text_placeholder" placeholder="Text (optional)" />
 
             <div class="link-dialog-buttons">
-                <button id="linkDialogCancel" data-i18n="chat.link_dialog_cancel">Cancel</button>
-                <button id="linkDialogOk" class="primary" data-i18n="chat.link_dialog_ok">Insert</button>
+                <button id="linkDialogCancel" class="btn" data-i18n="chat.link_dialog_cancel">Cancel</button>
+                <button id="linkDialogOk" class="btn btn-primary" data-i18n="chat.link_dialog_ok">Insert</button>
             </div>
         </div>
     </div>
@@ -421,8 +438,8 @@
             </div>
             <div id="imageUploadError" class="image-upload-error hidden"></div>
             <div class="link-dialog-buttons">
-                <button id="imageUploadCancel" type="button" data-i18n="map.link_dialog_cancel">Cancel</button>
-                <button id="imageUploadOk" type="button" class="primary" disabled data-i18n="map.image_dialog_ok">Insert</button>
+                <button id="imageUploadCancel" type="button" class="btn" data-i18n="map.link_dialog_cancel">Cancel</button>
+                <button id="imageUploadOk" type="button" class="btn btn-primary" disabled data-i18n="map.image_dialog_ok">Insert</button>
             </div>
         </div>
     </div>

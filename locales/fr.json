@@ -12,6 +12,7 @@
   "common": {
     "save": "Enregistrer",
     "cancel": "Annuler",
+    "reset": "Réinitialiser",
     "close": "Fermer",
     "delete": "Supprimer",
     "edit": "Modifier",
@@ -241,9 +242,9 @@
     "shape_square": "Carré",
     "shape_triangle": "Triangle",
     "shape_star": "Étoile",
-    "cancel_button": "❌ Annuler",
-    "save_button": "💾 Enregistrer",
-    "update_button": "✏️ Mettre à jour",
+    "cancel_button": "Annuler",
+    "save_button": "Enregistrer",
+    "update_button": "Mettre à jour",
 
     "markers_panel_title": "Liste des marqueurs",
     "no_markers": "Aucun marqueur",
@@ -348,7 +349,10 @@
     "context_copy": "Copier",
     "context_load_file": "Charger depuis un fichier",
 
-    "default_marker_title": "Marqueur #{id}"
+    "default_marker_title": "Marqueur #{id}",
+    "format_quote": "Citation",
+    "format_list": "Liste à puces",
+    "format_numbered": "Liste numérotée"
   },
   "note": {
     "default_title": "Note",
@@ -411,7 +415,11 @@
     "image_process_failed": "Impossible de traiter le fichier. Essayez JPG/WEBP/AVIF",
 
     "expand_title": "Agrandir",
-    "collapse_title": "Réduire"
+    "collapse_title": "Réduire",
+    "link_tab_marker": "Marqueur",
+    "link_marker_empty": "Aucun marqueur",
+    "app_link_marker_default": "Marqueur #{id}",
+    "link_marker_missing": "Ce marqueur n’est plus disponible"
   },
   "image": {
     "no_file": "Aucun fichier sélectionné",

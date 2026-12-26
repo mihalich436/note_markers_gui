@@ -12,6 +12,7 @@
   "common": {
     "save": "Save",
     "cancel": "Cancel",
+    "reset": "Reset",
     "close": "Close",
     "delete": "Delete",
     "edit": "Edit",
@@ -241,9 +242,9 @@
     "shape_square": "Square",
     "shape_triangle": "Triangle",
     "shape_star": "Star",
-    "cancel_button": "❌ Cancel",
-    "save_button": "💾 Save",
-    "update_button": "✏️ Update",
+    "cancel_button": "Cancel",
+    "save_button": "Save",
+    "update_button": "Update",
 
     "markers_panel_title": "Markers list",
     "no_markers": "No markers",
@@ -348,7 +349,10 @@
     "context_copy": "Copy",
     "context_load_file": "Load from file",
 
-    "default_marker_title": "Marker #{id}"
+    "default_marker_title": "Marker #{id}",
+    "format_quote": "Quote",
+    "format_list": "Bulleted list",
+    "format_numbered": "Numbered list"
   },
   "note": {
     "default_title": "Note",
@@ -411,7 +415,11 @@
     "image_process_failed": "Failed to process the file. Try JPG/WEBP/AVIF",
 
     "expand_title": "Expand",
-    "collapse_title": "Collapse"
+    "collapse_title": "Collapse",
+    "link_tab_marker": "Marker",
+    "link_marker_empty": "No markers",
+    "app_link_marker_default": "Marker #{id}",
+    "link_marker_missing": "This marker is no longer available"
   },
   "image": {
     "no_file": "No file selected",

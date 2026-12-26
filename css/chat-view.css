@@ -31,21 +31,10 @@
 
 .view-modal-controls { display: flex; gap: 10px; }
 
-.view-modal-btn {
-    padding: 6px 12px;
-    border: 1px solid #dee2e6;
-    border-radius: 6px;
-    background: white;
-    cursor: pointer;
-    font-size: 13px;
-    transition: all 0.2s;
-    display: inline-flex;
-    align-items: center;
-    gap: 5px;
-}
-.view-modal-btn:hover { background: #e9ecef; }
-.view-modal-btn.primary { background: #40c057; color: white; border-color: #2b8e3c; }
-.view-modal-btn.primary:hover { background: #2f9e44; }
+
+
+
+
 @media (max-width: 450px) {
     #expandViewModal {
         display: none;
@@ -141,13 +130,15 @@
 }
 
 .chat-message-div {
-    padding: 8px 10px;
-    background: #f8f9fa;
+    padding: 8px 12px;
+    background: #fff;
+    border: 1px solid #e9ecef;
+    border-left: 4px solid #948069;
     border-radius: 8px;
     word-wrap: break-word;
     user-select: text;
 }
-.chat-message-div.invisible { background: #DDE2E7; }
+.chat-message-div.invisible { border-left-color: #ced4da; }
 .chat-message-div.editing { border-bottom-right-radius: 0; background: #F0F0FF; }
 
 .chat-text { color: #212529; user-select: text; }
@@ -155,6 +146,30 @@
 .chat-text a { color: #3b82f6; text-decoration: none; }
 .chat-text a:hover { text-decoration: underline; }
 .chat-text:focus { outline: none; }
+
+/* ====== Абзацы, списки, цитаты: в сообщениях и в поле ввода ====== */
+/* map_styles/notes_styles задают «* { user-select: none }» — возвращаем выделение */
+.chat-text *,
+.chat-input-resizable * { user-select: text; }
+
+.chat-text p,  .chat-input-resizable p,
+.chat-text ul, .chat-input-resizable ul,
+.chat-text ol, .chat-input-resizable ol,
+.chat-text blockquote, .chat-input-resizable blockquote { margin: 0 0 8px; }
+
+.chat-text > :last-child, .chat-input-resizable > :last-child,
+.chat-text blockquote > :last-child, .chat-input-resizable blockquote > :last-child,
+.chat-text li > ul, .chat-input-resizable li > ul,
+.chat-text li > ol, .chat-input-resizable li > ol { margin-bottom: 0; }
+
+.chat-text ul, .chat-input-resizable ul,
+.chat-text ol, .chat-input-resizable ol { padding-left: 22px; }
+
+.chat-text blockquote, .chat-input-resizable blockquote {
+    padding: 8px 12px;
+    background: #f1f3f5;
+    border-radius: 10px;
+}
 
 .chat-text img {
     max-width: 100%;
@@ -239,20 +254,11 @@
     from { opacity: 0; transform: translateY(-10px); }
     to   { opacity: 1; transform: translateY(0); }
 }
-.message-edit-cancel,
-.message-edit-save {
-    width: 32px; height: 32px;
-    border-radius: 50%;
-    font-size: 16px; font-weight: bold;
-    cursor: pointer;
-    display: flex; align-items: center; justify-content: center;
-    line-height: 1;
-    transition: all 0.2s;
-}
-.message-edit-cancel { border: 2px solid #fa5252; background: white; color: #fa5252; }
-.message-edit-cancel:hover { background: #fa5252; color: white; transform: scale(1.05); }
-.message-edit-save   { border: 2px solid #40c057; background: #40c057; color: white; }
-.message-edit-save:hover   { background: #2b8e3c; border-color: #2b8e3c; transform: scale(1.05); }
+
+
+
+
+
 
 /* Плавающий тулбар форматирования */
 .format-toolbar {
@@ -262,6 +268,8 @@
     border-radius: 8px;
     padding: 4px;
     box-shadow: 0 8px 24px rgba(0,0,0,0.3);
+    flex-wrap: wrap;
+    max-width: calc(100vw - 16px);
     z-index: 5000;
     pointer-events: all;
     user-select: none;
@@ -303,7 +311,7 @@
 }
 
 .static-format-toolbar .format-btn {
-    width: 26px;
+    width: 24px;
     height: 26px;
     border: none;
     border-radius: 5px;
@@ -356,18 +364,10 @@
 }
 .link-dialog-content input:focus { border-color: #40c057; }
 .link-dialog-buttons { display: flex; gap: 8px; justify-content: flex-end; margin-top: 5px; }
-.link-dialog-buttons button {
-    padding: 8px 14px;
-    border: 1px solid #dee2e6;
-    border-radius: 6px;
-    background: white;
-    cursor: pointer;
-    font-size: 13px;
-    transition: all 0.15s;
-}
-.link-dialog-buttons button:hover { background: #f8f9fa; }
-.link-dialog-buttons button.primary { background: #40c057; border-color: #2b8e3c; color: white; }
-.link-dialog-buttons button.primary:hover { background: #2f9e44; }
+
+
+
+
 
 /* Контекстное меню (общий стиль; .note-вариант теперь в chat-view.css) */
 .context-menu {
@@ -486,10 +486,7 @@
     gap: 8px;
 }
 
-.image-upload-dialog-content .link-dialog-buttons button[disabled] {
-    opacity: 0.6;
-    cursor: not-allowed;
-}
+
 
 .image-upload-pane.hidden,
 .image-upload-preview-wrap.hidden,
@@ -593,6 +590,7 @@
 }
 .app-link-btn[data-app-type="map"]::before  { content: "🗺️"; }
 .app-link-btn[data-app-type="note"]::before { content: "📝"; }
+.app-link-btn[data-app-type="marker"]::before { content: "📍"; }
 
 /* В режиме редактирования кнопка не должна менять contenteditable */
 .chat-text[contenteditable="true"] .app-link-btn {

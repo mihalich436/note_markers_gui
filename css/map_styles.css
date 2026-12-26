@@ -246,18 +246,9 @@ body {
     margin: 0;
 }
 
-.close-panel-btn {
-    background: none;
-    border: none;
-    font-size: 18px;
-    cursor: pointer;
-    color: #868e96;
-    padding: 0 5px;
-}
 
-.close-panel-btn:hover {
-    color: #fa5252;
-}
+
+
 
 .edit-panel-content {
     padding: 15px;
@@ -487,15 +478,7 @@ body {
     font-weight: 500;
 }
 
-.visibility-picker-mini button {
-    margin-top: 22px;
-    width: 35px;
-    height: 35px;
-    border: 2px solid #dee2e6;
-    border-radius: 6px;
-    cursor: pointer;
-    background: white;
-}
+
 
 .color-picker-mini input[type="color"] {
     width: 100%;
@@ -522,40 +505,17 @@ body {
     margin-top: 10px;
 }
 
-.form-buttons button {
-    flex: 1;
-    padding: 10px;
-    border: none;
-    border-radius: 6px;
-    cursor: pointer;
-    font-size: 13px;
-    font-weight: 500;
-    transition: all 0.2s;
-}
 
-#saveNote {
-    background: #40c057;
-    color: white;
-}
 
-#saveNote:hover:not(:disabled) {
-    background: #2f9e44;
-}
 
-#cancelNote {
-    background: #fa5252;
-    color: white;
-}
 
-#cancelNote:hover:not(:disabled) {
-    background: #e03131;
-}
 
-.form-buttons button:disabled {
-    opacity: 0.5;
-    cursor: not-allowed;
-    background: #adb5bd;
-}
+
+
+
+
+
+
 
 /* Список маркеров */
 .markers-list {
@@ -610,21 +570,9 @@ body {
     margin-top: 6px;
 }
 
-.delete-marker {
-    position: absolute;
-    top: 8px;
-    right: 8px;
-    color: #fa5252;
-    cursor: pointer;
-    font-size: 14px;
-    padding: 2px 6px;
-    border-radius: 4px;
-}
 
-.delete-marker:hover {
-    background: #fa5252;
-    color: white;
-}
+
+
 
 /* Выпадающее меню файла */
 .file-menu {
@@ -706,15 +654,9 @@ body {
     margin: 0;
 }
 
-.close-modal {
-    font-size: 24px;
-    cursor: pointer;
-    color: #868e96;
-}
 
-.close-modal:hover {
-    color: #212529;
-}
+
+
 
 .modal-body {
     padding: 20px;
@@ -915,30 +857,13 @@ body {
     flex-wrap: wrap;
 }
 
-.settings-btn {
-    padding: 8px 12px;
-    border: none;
-    border-radius: 6px;
-    cursor: pointer;
-    font-size: 12px;
-    font-weight: 500;
-    background: #e9ecef;
-    color: #495057;
-    transition: all 0.2s;
-}
 
-.settings-btn:hover {
-    background: #dee2e6;
-}
 
-.settings-btn.primary {
-    background: #40c057;
-    color: white;
-}
 
-.settings-btn.primary:hover {
-    background: #2f9e44;
-}
+
+
+
+
 
 /* Подсказки */
 .tooltip {
@@ -1186,3 +1111,5 @@ body {
     margin: 10px 0;
     font-size: 15px;
 }
+.visibility-picker-mini button { margin-top: 22px; }
+.form-buttons .btn { flex: 1; padding: 10px; }

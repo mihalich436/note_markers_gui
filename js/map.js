@@ -117,6 +117,8 @@ class MarkerApp {
         // Кнопка "редактировать маркер" в шапке viewModal
         this.editViewModal = document.getElementById('editViewModal');
         this.editViewModal.addEventListener('click', this.openEditMarkerView.bind(this));
+        this.headerVisibilityBtn = document.getElementById('markerVisibilityBtn');
+        this.headerVisibilityBtn.addEventListener('click', () => this.toggleSelectedMarkerVisibility());
 
         // Контекстное меню (для маркеров и карты)
         this.createContextMenu();
@@ -281,6 +283,11 @@ class MarkerApp {
             currentUserId: this.userId,
             currentRole: this.currentRole,
             userIdToNick: this.userIdToNick,
+            getMarkers: () => this.markers.map(m => ({
+                id: m.id,
+                title: m.title || this.markerDefaultTitle(m.id),
+            })),
+            onOpenMarker: (markerId) => this.openMarkerFromLink(markerId),
             onSendMessage: (text, visibility) => {
                 if (!this.selectedMarkerId) return;
                 this.wsClient.sendMessage(
@@ -359,7 +366,7 @@ class MarkerApp {
         items.forEach(item => {
             const menuItem = document.createElement('div');
             menuItem.className = 'context-menu-item';
-            menuItem.innerHTML = `<span>${item.icon || ''}</span> ${item.text}`;
+            menuItem.innerHTML = `<span data-icon="${item.icon}"></span> ${item.text}`;
             menuItem.addEventListener('click', (e) => {
                 e.stopPropagation();
                 item.action();
@@ -460,6 +467,7 @@ class MarkerApp {
                 this.chatView.open(this.generalInfo);
                 this.chatView.setTitle(t('map.general_info_title'));
                 this.chatView.setShowInputArea(false);
+                this.updateHeaderVisibility(null);
                 document.getElementById('viewModalContent').classList.remove('hidden');
             }
         } else {
@@ -476,12 +484,24 @@ class MarkerApp {
             };
 
             this.chatView.open(viewModel);
+            this.updateHeaderVisibility(marker);
 
             this.chatView.setTitle(marker.title || this.markerDefaultTitle(marker.id));
             this.chatView.setReadOnly(this.currentRole === 'READ_ONLY');
             this.chatView.setShowInputArea(this.currentRole !== 'READ_ONLY');
             document.getElementById('viewModalContent').classList.remove('hidden');
         }
+    }
+
+    openMarkerFromLink(markerId) {
+        const marker = this.markers.find(m => m.id === markerId);
+        if (!marker) {
+            this.showNotification(t('chat.link_marker_missing'), 'error');
+            return;
+        }
+        if (!this.editPanel.classList.contains('hidden')) this.closeEditPanel.click();
+        this.selectMarker(markerId);
+        this.centerOnMarker(marker);
     }
 
     closeViewModal() {
@@ -541,11 +561,9 @@ class MarkerApp {
             this.isAddingNote = true;
 
             if (marker.visibility || this.currentRole !== 'ADMIN') {
-                this.changeMarkerVisibility.textContent = '👁️';
-                this.changeMarkerVisibility.title = t('map.notification_visibility_all');
+                this.setFormVisibility(true);
             } else {
-                this.changeMarkerVisibility.textContent = '🚫';
-                this.changeMarkerVisibility.title = t('map.notification_visibility_me');
+                this.setFormVisibility(false);
             }
             if (marker.color) this.currentMarkerColor.value = marker.color;
             if (marker.shape) this.currentMarkerShape.value = marker.shape;
@@ -578,14 +596,14 @@ class MarkerApp {
             if (marker) {
                 this.showContextMenu(e.clientX, e.clientY, [
                     {
-                        icon: '✏️',
+                        icon: 'edit',
                         text: t('common.edit'),
                         action: () => {
                             this.openEditMarkerViewImpl(markerId);
                         }
                     },
                     {
-                        icon: '🖱️',
+                        icon: 'move',
                         text: t('map.context_move'),
                         action: () => {
                             this.movingMarkerId = markerId;
@@ -594,7 +612,7 @@ class MarkerApp {
                         }
                     },
                     {
-                        icon: '➕',
+                        icon: 'copy',
                         text: t('map.context_copy'),
                         action: () => {
                             this.movingMarkerId = markerId;
@@ -604,7 +622,7 @@ class MarkerApp {
                         }
                     },
                     {
-                        icon: '🗑️',
+                        icon: 'trash',
                         text: t('common.delete'),
                         action: () => {
                             this.deleteMarker(markerId, e);
@@ -616,7 +634,7 @@ class MarkerApp {
             if (this.mainImage.complete && this.mainImage.naturalWidth > 0) {
                 this.showContextMenu(e.clientX, e.clientY, [
                     {
-                        icon: '➕',
+                        icon: 'plus',
                         text: t('map.context_add'),
                         action: () => {
                             this.addMarkerAtPosition(e);
@@ -626,14 +644,14 @@ class MarkerApp {
             } else {
                 this.showContextMenu(e.clientX, e.clientY, [
                     {
-                        icon: '📤',
+                        icon: 'upload',
                         text: t('map.upload_image'),
                         action: () => {
                             this.showImageUploadForm();
                         }
                     },
                     {
-                        icon: '📂',
+                        icon: 'folder',
                         text: t('map.context_load_file'),
                         action: () => {
                             this.fileLoader.click();
@@ -740,11 +758,9 @@ class MarkerApp {
             this.descriptionText.value = '';
 
             if (this.markerSettings.defaultVisibility || this.currentRole !== 'ADMIN') {
-                this.changeMarkerVisibility.textContent = '👁️';
-                this.changeMarkerVisibility.title = t('map.notification_visibility_all');
+                this.setFormVisibility(true);
             } else {
-                this.changeMarkerVisibility.textContent = '🚫';
-                this.changeMarkerVisibility.title = t('map.notification_visibility_me');
+                this.setFormVisibility(false);
             }
 
             this.currentMarkerColor.value = this.markerSettings.defaultColor;
@@ -774,7 +790,7 @@ class MarkerApp {
             this.tempMarker.description = description;
             this.tempMarker.updatedAt = new Date().toLocaleString();
 
-            this.tempMarker.visibility = this.changeMarkerVisibility.textContent === '👁️';
+            this.tempMarker.visibility = this.changeMarkerVisibility.dataset.visible === 'true';
             this.tempMarker.color = this.currentMarkerColor.value || this.markerSettings.defaultColor;
             this.tempMarker.shape = this.currentMarkerShape.value || this.markerSettings.defaultShape;
             this.tempMarker.size = this.markerSize.value || this.markerSettings.defaultSize;
@@ -794,7 +810,7 @@ class MarkerApp {
                     color: this.currentMarkerColor.value || marker.color,
                     shape: this.currentMarkerShape.value || marker.shape,
                     size: this.markerSize.value || marker.size,
-                    visibility: this.changeMarkerVisibility.textContent === '👁️'
+                    visibility: this.changeMarkerVisibility.dataset.visible === 'true'
                 });
 
                 this.requestUpdateMarker(marker.id, markerDto);
@@ -949,6 +965,12 @@ class MarkerApp {
         if (!marker.visibility && this.currentRole !== 'ADMIN') return;
         if (marker) this.markers.push(marker);
 
+        // чужой новый маркер: мою выборку и форму не трогаем
+        if (!this.tempMarker) {
+            this.renderMarkers();
+            return;
+        }
+
         this.removeTempMarker();
         this.isAddingNote = false;
         this.selectedMarkerId = null;
@@ -1016,16 +1038,25 @@ class MarkerApp {
             this.showTooltip(t('map.notification_marker_appeared'), 1500);
         }
 
-        this.selectedMarkerId = null;
-        this.isAddingNote = false;
+        const id = markerRes.id;
+        const editing = !this.editPanel.classList.contains('hidden') && !this.tempMarker;
+        if (editing && this.selectedMarkerId === id) {
+            // открытую форму этого маркера закрываем, как и раньше
+            this.selectedMarkerId = null;
+            this.isAddingNote = false;
 
-        this.markerNumber.value = '';
-        this.markerTitle.value = '';
-        this.noteText.value = '';
-        this.descriptionText.value = '';
+            this.markerNumber.value = '';
+            this.markerTitle.value = '';
+            this.noteText.value = '';
+            this.descriptionText.value = '';
 
-        this.updateButtonsState();
-        this.editPanel.classList.add('hidden');
+            this.updateButtonsState();
+            this.editPanel.classList.add('hidden');
+        } else if (this.selectedMarkerId === id &&
+            !document.getElementById('viewModalContent').classList.contains('hidden')) {
+            this.chatView.setTitle(markerRes.title || this.markerDefaultTitle(id));
+            this.updateHeaderVisibility(markerRes);
+        }
         this.renderMarkers();
 
         this.showTooltip(t('map.notification_marker_updated'), 1500);
@@ -1033,13 +1064,35 @@ class MarkerApp {
 
     toggleMarkerVisibility() {
         if (this.currentRole !== 'ADMIN') return;
-        if (this.changeMarkerVisibility.textContent === '🚫') {
-            this.changeMarkerVisibility.textContent = '👁️';
-            this.changeMarkerVisibility.title = t('map.notification_visibility_all');
+        if (this.changeMarkerVisibility.dataset.visible === 'false') {
+            this.setFormVisibility(true);
         } else {
-            this.changeMarkerVisibility.textContent = '🚫';
-            this.changeMarkerVisibility.title = t('map.notification_visibility_me');
+            this.setFormVisibility(false);
         }
+    }
+
+    setFormVisibility(visible) {
+        this.paintVisibilityButton(this.changeMarkerVisibility, visible);
+    }
+
+    paintVisibilityButton(button, visible) {
+        button.dataset.visible = String(visible);
+        button.dataset.icon = visible ? 'eye' : 'eye-off';
+        button.title = t(visible ? 'map.notification_visibility_all' : 'map.notification_visibility_me');
+    }
+
+    /** Кнопка в шапке окна заметок: только для ADMIN и только когда открыт маркер. */
+    updateHeaderVisibility(marker) {
+        this.headerVisibilityBtn.classList.toggle('hidden', !marker || this.currentRole !== 'ADMIN');
+        if (marker) this.paintVisibilityButton(this.headerVisibilityBtn, !!marker.visibility);
+    }
+
+    toggleSelectedMarkerVisibility() {
+        if (this.currentRole !== 'ADMIN') return;
+        const marker = this.markers.find(m => m.id === this.selectedMarkerId);
+        if (!marker) return;
+        // иконка обновится, когда сервер пришлёт изменённый маркер
+        this.requestUpdateMarker(marker.id, this.getMarkerDTO({ ...marker, visibility: !marker.visibility }));
     }
 
     updateButtonsState() {
@@ -1214,7 +1267,7 @@ class MarkerApp {
         this.markersList.innerHTML = this.markers.map(marker => `
             <div class="marker-item ${marker.id === this.selectedMarkerId ? 'selected-item' : ''}" 
                  onclick="app.selectMarker(${marker.id})">
-                <span class="delete-marker" onclick="app.deleteMarker(${marker.id}, event)">✖</span>
+                <button type="button" class="icon-btn danger delete-marker" data-icon="trash" title="${escapeHtml(t('common.delete'))}" onclick="app.deleteMarker(${marker.id}, event)"></button>
                 <div class="marker-title">${escapeHtml(marker.title || this.markerDefaultTitle(marker.id))}</div>
                 ${marker.note ? `<div class="marker-note-preview">📝 ${escapeHtml(marker.note)}</div>` : ''}
                 <div style="display: flex; gap: 5px; margin-top: 5px;">

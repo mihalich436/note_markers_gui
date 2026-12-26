@@ -12,6 +12,7 @@
   "common": {
     "save": "Salvar",
     "cancel": "Cancelar",
+    "reset": "Redefinir",
     "close": "Fechar",
     "delete": "Excluir",
     "edit": "Editar",
@@ -241,9 +242,9 @@
     "shape_square": "Quadrado",
     "shape_triangle": "Triângulo",
     "shape_star": "Estrela",
-    "cancel_button": "❌ Cancelar",
-    "save_button": "💾 Salvar",
-    "update_button": "✏️ Atualizar",
+    "cancel_button": "Cancelar",
+    "save_button": "Salvar",
+    "update_button": "Atualizar",
 
     "markers_panel_title": "Lista de marcadores",
     "no_markers": "Sem marcadores",
@@ -348,7 +349,10 @@
     "context_copy": "Copiar",
     "context_load_file": "Carregar de arquivo",
 
-    "default_marker_title": "Marcador #{id}"
+    "default_marker_title": "Marcador #{id}",
+    "format_quote": "Citação",
+    "format_list": "Lista com marcadores",
+    "format_numbered": "Lista numerada"
   },
   "note": {
     "default_title": "Nota",
@@ -411,7 +415,11 @@
     "image_process_failed": "Não foi possível processar o arquivo. Tente JPG/WEBP/AVIF",
 
     "expand_title": "Expandir",
-    "collapse_title": "Recolher"
+    "collapse_title": "Recolher",
+    "link_tab_marker": "Marcador",
+    "link_marker_empty": "Nenhum marcador",
+    "app_link_marker_default": "Marcador #{id}",
+    "link_marker_missing": "Este marcador não está mais disponível"
   },
   "image": {
     "no_file": "Nenhum arquivo selecionado",

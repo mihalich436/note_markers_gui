@@ -12,6 +12,7 @@
   "common": {
     "save": "Speichern",
     "cancel": "Abbrechen",
+    "reset": "Zurücksetzen",
     "close": "Schließen",
     "delete": "Löschen",
     "edit": "Bearbeiten",
@@ -241,9 +242,9 @@
     "shape_square": "Quadrat",
     "shape_triangle": "Dreieck",
     "shape_star": "Stern",
-    "cancel_button": "❌ Abbrechen",
-    "save_button": "💾 Speichern",
-    "update_button": "✏️ Aktualisieren",
+    "cancel_button": "Abbrechen",
+    "save_button": "Speichern",
+    "update_button": "Aktualisieren",
 
     "markers_panel_title": "Marker-Liste",
     "no_markers": "Keine Marker",
@@ -348,7 +349,10 @@
     "context_copy": "Kopieren",
     "context_load_file": "Aus Datei laden",
 
-    "default_marker_title": "Marker #{id}"
+    "default_marker_title": "Marker #{id}",
+    "format_quote": "Zitat",
+    "format_list": "Aufzählung",
+    "format_numbered": "Nummerierte Liste"
   },
   "note": {
     "default_title": "Notiz",
@@ -411,7 +415,11 @@
     "image_process_failed": "Datei konnte nicht verarbeitet werden. Versuche JPG/WEBP/AVIF",
 
     "expand_title": "Vergrößern",
-    "collapse_title": "Verkleinern"
+    "collapse_title": "Verkleinern",
+    "link_tab_marker": "Marker",
+    "link_marker_empty": "Keine Marker",
+    "app_link_marker_default": "Marker #{id}",
+    "link_marker_missing": "Dieser Marker ist nicht mehr verfügbar"
   },
   "image": {
     "no_file": "Keine Datei ausgewählt",

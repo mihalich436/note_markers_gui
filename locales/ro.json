@@ -12,6 +12,7 @@
   "common": {
     "save": "Salvează",
     "cancel": "Anulează",
+    "reset": "Resetează",
     "close": "Închide",
     "delete": "Șterge",
     "edit": "Editează",
@@ -241,9 +242,9 @@
     "shape_square": "Pătrat",
     "shape_triangle": "Triunghi",
     "shape_star": "Stea",
-    "cancel_button": "❌ Anulează",
-    "save_button": "💾 Salvează",
-    "update_button": "✏️ Actualizează",
+    "cancel_button": "Anulează",
+    "save_button": "Salvează",
+    "update_button": "Actualizează",
 
     "markers_panel_title": "Lista markerelor",
     "no_markers": "Fără markere",
@@ -348,7 +349,10 @@
     "context_copy": "Copiază",
     "context_load_file": "Încarcă din fișier",
 
-    "default_marker_title": "Marker #{id}"
+    "default_marker_title": "Marker #{id}",
+    "format_quote": "Citat",
+    "format_list": "Listă cu marcatori",
+    "format_numbered": "Listă numerotată"
   },
   "note": {
     "default_title": "Notiță",
@@ -411,7 +415,11 @@
     "image_process_failed": "Fișierul nu a putut fi procesat. Încearcă JPG/WEBP/AVIF",
 
     "expand_title": "Extinde",
-    "collapse_title": "Restrânge"
+    "collapse_title": "Restrânge",
+    "link_tab_marker": "Marker",
+    "link_marker_empty": "Nu există markere",
+    "app_link_marker_default": "Marker #{id}",
+    "link_marker_missing": "Acest marker nu mai este disponibil"
   },
   "image": {
     "no_file": "Niciun fișier selectat",
