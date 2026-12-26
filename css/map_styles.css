@@ -232,7 +232,7 @@ body {
 }
 
 .edit-panel-header {
-    padding: 15px;
+    padding: 10px 12px 10px 16px;
     background: #f8f9fa;
     border-bottom: 2px solid #e9ecef;
     display: flex;
@@ -930,7 +930,6 @@ body {
     .image-container {
         height: 400px;
     }
-    .edit-panel,
     .markers-panel {
         width: 280px;
         top: 5px;

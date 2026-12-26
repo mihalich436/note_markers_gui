@@ -18,7 +18,7 @@
 .view-modal-content.expanded { width: 100%; }
 
 .view-modal-header {
-    padding: 15px 20px;
+    padding: 10px 12px 10px 16px;
     background: #f8f9fa;
     border-bottom: 2px solid #e9ecef;
     display: flex;
@@ -106,7 +106,7 @@
 }
 
 .view-modal-body {
-    padding: 20px;
+    padding: 12px;
     flex-grow: 1;
     display: flex;
     flex-direction: column;
@@ -116,11 +116,7 @@
 .chat-messages {
     flex-grow: 1;
     overflow-y: auto;
-    margin-bottom: 15px;
-    border: 1px solid #e9ecef;
-    border-radius: 8px;
-    padding: 10px;
-    background: #fefefe;
+    margin-bottom: 10px;
 }
 
 .chat-message {
