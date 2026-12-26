@@ -1376,21 +1376,6 @@ class ChatView {
         };
         walk(root);
 
-        let prevBr = false;
-        const cleanup = (node) => {
-            const children = Array.from(node.childNodes);
-            for (const child of children) {
-                if (child.nodeType === 1 && child.tagName === 'BR') {
-                    if (prevBr) child.remove(); else prevBr = true;
-                } else if (child.nodeType === 1) {
-                    prevBr = false; cleanup(child); prevBr = false;
-                } else if (child.nodeType === 3) {
-                    if (child.textContent.replace(/[\s\n\r]+/g, '').length > 0) prevBr = false;
-                }
-            }
-        };
-        cleanup(root);
-
         // Удаляем zero-width space
         const stripZeroWidth = (node) => {
             const children = Array.from(node.childNodes);
