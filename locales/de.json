@@ -351,6 +351,7 @@
 
     "default_marker_title": "Marker #{id}",
     "format_quote": "Zitat",
+    "format_fold": "Einklappbarer Block",
     "format_list": "Aufzählung",
     "format_numbered": "Nummerierte Liste"
   },
@@ -419,7 +420,8 @@
     "link_tab_marker": "Marker",
     "link_marker_empty": "Keine Marker",
     "app_link_marker_default": "Marker #{id}",
-    "link_marker_missing": "Dieser Marker ist nicht mehr verfügbar"
+    "link_marker_missing": "Dieser Marker ist nicht mehr verfügbar",
+    "fold_default_title": "Details"
   },
   "image": {
     "no_file": "Keine Datei ausgewählt",

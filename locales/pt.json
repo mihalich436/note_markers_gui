@@ -351,6 +351,7 @@
 
     "default_marker_title": "Marcador #{id}",
     "format_quote": "Citação",
+    "format_fold": "Bloco recolhível",
     "format_list": "Lista com marcadores",
     "format_numbered": "Lista numerada"
   },
@@ -419,7 +420,8 @@
     "link_tab_marker": "Marcador",
     "link_marker_empty": "Nenhum marcador",
     "app_link_marker_default": "Marcador #{id}",
-    "link_marker_missing": "Este marcador não está mais disponível"
+    "link_marker_missing": "Este marcador não está mais disponível",
+    "fold_default_title": "Detalhes"
   },
   "image": {
     "no_file": "Nenhum arquivo selecionado",

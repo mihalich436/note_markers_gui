@@ -351,6 +351,7 @@
 
     "default_marker_title": "Marker #{id}",
     "format_quote": "Citat",
+    "format_fold": "Bloc pliabil",
     "format_list": "Listă cu marcatori",
     "format_numbered": "Listă numerotată"
   },
@@ -419,7 +420,8 @@
     "link_tab_marker": "Marker",
     "link_marker_empty": "Nu există markere",
     "app_link_marker_default": "Marker #{id}",
-    "link_marker_missing": "Acest marker nu mai este disponibil"
+    "link_marker_missing": "Acest marker nu mai este disponibil",
+    "fold_default_title": "Detalii"
   },
   "image": {
     "no_file": "Niciun fișier selectat",

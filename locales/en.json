@@ -351,6 +351,7 @@
 
     "default_marker_title": "Marker #{id}",
     "format_quote": "Quote",
+    "format_fold": "Collapsible block",
     "format_list": "Bulleted list",
     "format_numbered": "Numbered list"
   },
@@ -419,7 +420,8 @@
     "link_tab_marker": "Marker",
     "link_marker_empty": "No markers",
     "app_link_marker_default": "Marker #{id}",
-    "link_marker_missing": "This marker is no longer available"
+    "link_marker_missing": "This marker is no longer available",
+    "fold_default_title": "Details"
   },
   "image": {
     "no_file": "No file selected",

@@ -351,6 +351,7 @@
 
     "default_marker_title": "Marqueur #{id}",
     "format_quote": "Citation",
+    "format_fold": "Bloc repliable",
     "format_list": "Liste à puces",
     "format_numbered": "Liste numérotée"
   },
@@ -419,7 +420,8 @@
     "link_tab_marker": "Marqueur",
     "link_marker_empty": "Aucun marqueur",
     "app_link_marker_default": "Marqueur #{id}",
-    "link_marker_missing": "Ce marqueur n’est plus disponible"
+    "link_marker_missing": "Ce marqueur n’est plus disponible",
+    "fold_default_title": "Détails"
   },
   "image": {
     "no_file": "Aucun fichier sélectionné",

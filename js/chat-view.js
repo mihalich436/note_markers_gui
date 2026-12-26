@@ -140,6 +140,7 @@ class ChatView {
             e.preventDefault();
             e.stopPropagation();
             // в режиме редактирования тап по кнопке не должен уводить со страницы
+            e.preventDefault();   // в заголовке блока не переключаем его
             if (btn.closest('[contenteditable="true"]')) return;
             this._openAppLink(btn);
         });
@@ -604,7 +605,7 @@ class ChatView {
 
         const prevText = textSpan.innerHTML;
         textSpan.contentEditable = 'true';
-        textSpan.innerHTML = this.linkify(msg.text);
+        textSpan.innerHTML = this._toEditorHtml(this.linkify(msg.text));
 
         cancelBtn.addEventListener('click', (e) => {
             e.stopPropagation();
@@ -726,6 +727,7 @@ class ChatView {
             case 'italic':    document.execCommand('italic'); break;
             case 'underline': document.execCommand('underline'); break;
             case 'quote': this._toggleQuote(target); break;
+            case 'fold':  this._toggleFold(target); break;
             case 'ul':    document.execCommand('insertUnorderedList'); break;
             case 'ol':    document.execCommand('insertOrderedList'); break;
             case 'link':  this._openLinkDialog(); return;
@@ -1344,6 +1346,21 @@ class ChatView {
 
             if (tag === 'BR') { out.push(el('br')); continue; }
 
+            if (tag === 'DETAILS' || child.classList.contains('fold-block')) {
+                const head = [...child.children].find(c => c.tagName === 'SUMMARY' || c.classList.contains('fold-title'));
+                const rest = child.cloneNode(true);
+                if (head) rest.children[[...child.children].indexOf(head)].remove();
+                let title = head ? this._cleanNodes(head, doc, isPre) : [];
+                // заголовок — одна строка
+                title = title.flatMap(n => this._isBlock(n) ? [...n.childNodes] : [n]).filter(n => n.nodeName !== 'BR');
+                this._trimInline(title);
+                const body = this._toBlocks(this._cleanNodes(rest, doc, isPre), doc);
+                if (!title.length && !body.length) continue;
+                if (!title.length) title = [doc.createTextNode(t('chat.fold_default_title'))];
+                out.push(el('details', [el('summary', title), ...body]));
+                continue;
+            }
+
             if (tag === 'BUTTON') {
                 const type = child.getAttribute('data-app-type') || '';
                 const id   = child.getAttribute('data-app-id') || '';
@@ -1434,7 +1451,7 @@ class ChatView {
     }
 
     _isBlock(node) {
-        return /^(P|BLOCKQUOTE|UL|OL|LI)$/.test(node.nodeName);
+        return /^(P|BLOCKQUOTE|UL|OL|LI|DETAILS)$/.test(node.nodeName);
     }
 
     /** Оборачивает «голый» инлайн в <p>, убирает пустые абзацы. */
@@ -1486,7 +1503,7 @@ class ChatView {
     }
 
     linkify(text) {
-        const hasHtml = /<(b|strong|i|em|u|a|br|img|button|p|div|span|ul|ol|li|blockquote|h[1-6])\b/i.test(text);
+        const hasHtml = /<(b|strong|i|em|u|a|br|img|button|p|div|span|ul|ol|li|blockquote|details|h[1-6])\b/i.test(text);
         return this.sanitizeHtml(hasHtml ? text : this._textToHtml(text));
     }
 
@@ -1562,7 +1579,7 @@ class ChatView {
 
     _insertPasted(html, text) {
         // HTML без абзацев/списков (только <span>) часто теряет строки — тогда берём текст
-        const structured = /<(p|div|br|ul|ol|li|blockquote|h[1-6]|pre|table)\b/i.test(html || '');
+        const structured = /<(p|div|br|ul|ol|li|blockquote|details|h[1-6]|pre|table)\b/i.test(html || '');
         const useHtml = html && (structured || !/\n/.test((text || '').trim()));
         let clean = useHtml
             ? this.sanitizeHtml(html)
@@ -1578,7 +1595,11 @@ class ChatView {
         // один абзац вставляем «в строку», чтобы не разрывать текущий
         const single = box.children.length === 1 && box.firstElementChild.tagName === 'P';
         clean = single ? box.firstElementChild.innerHTML : box.innerHTML;
-        document.execCommand('insertHTML', false, clean);
+        // в заголовок сворачиваемого блока вставляем только текст
+        const anchor = window.getSelection().anchorNode;
+        const inTitle = (anchor?.nodeType === 3 ? anchor.parentElement : anchor)?.closest('.fold-title');
+        if (inTitle) document.execCommand('insertText', false, box.textContent.replace(/\s+/g, ' '));
+        else document.execCommand('insertHTML', false, this._toEditorHtml(clean));
     }
 
     async _pasteFromClipboard() {
@@ -1607,7 +1628,7 @@ class ChatView {
     _placeCaretAtEnd(el) {
         const range = document.createRange();
         let box = el;
-        while (box.lastElementChild && /^(P|UL|OL|LI|BLOCKQUOTE)$/.test(box.lastElementChild.tagName)) {
+        while (box.lastElementChild && /^(P|UL|OL|LI|BLOCKQUOTE|DIV)$/.test(box.lastElementChild.tagName)) {
             box = box.lastElementChild;
         }
         range.selectNodeContents(box);
@@ -1623,6 +1644,8 @@ class ChatView {
         const editor = e.target.closest?.('[contenteditable="true"]');
         if (!editor) return;
         const range = sel.getRangeAt(0);
+
+        if (this._handleFoldInput(e, range, editor)) return;
 
         if (e.inputType === 'deleteContentBackward' || e.inputType === 'deleteContentForward') {
             const btn = this._adjacentAppLink(range, editor, e.inputType === 'deleteContentBackward');
@@ -1652,6 +1675,178 @@ class ChatView {
             sel.removeAllRanges();
             sel.addRange(range);
         }
+    }
+
+    /* ---------- сворачиваемые блоки ---------- */
+
+    /** В редакторе блок всегда раскрыт: обычные div вместо details/summary. */
+    _toEditorHtml(html) {
+        const box = document.createElement('div');
+        box.innerHTML = html;
+        for (const details of [...box.querySelectorAll('details')]) {
+            const summary = details.querySelector(':scope > summary');
+            const fold = this._createFold(summary ? [...summary.childNodes] : []);
+            summary?.remove();
+            if (details.childNodes.length) fold.lastElementChild.replaceWith(...details.childNodes);
+            details.replaceWith(fold);
+        }
+        return box.innerHTML;
+    }
+
+    _createFold(titleNodes, bodyNodes = []) {
+        const fold = document.createElement('div');
+        fold.className = 'fold-block';
+        const title = document.createElement('div');
+        title.className = 'fold-title';
+        title.dataset.placeholder = t('chat.fold_default_title');
+        title.append(...titleNodes);
+        if (!title.textContent && !title.querySelector('img, button')) title.innerHTML = '<br>';
+        fold.append(title);
+        if (bodyNodes.length) fold.append(...bodyNodes);
+        else fold.insertAdjacentHTML('beforeend', '<p><br></p>');
+        return fold;
+    }
+
+    _setCaret(node, atEnd = false) {
+        const range = document.createRange();
+        range.selectNodeContents(node);
+        range.collapse(!atEnd);
+        const sel = window.getSelection();
+        sel.removeAllRanges();
+        sel.addRange(range);
+    }
+
+    /** Enter/Backspace/Delete внутри сворачиваемого блока. true = обработано. */
+    _handleFoldInput(e, range, editor) {
+        const el = range.startContainer.nodeType === 3 ? range.startContainer.parentElement : range.startContainer;
+        const fold = el.closest('.fold-block');
+        if (!fold || !editor.contains(fold)) return false;
+        const title = fold.querySelector(':scope > .fold-title');
+        const isEmpty = (node) => !node.textContent.replace(/\u200B/g, '').trim() && !node.querySelector('img, button');
+        const atEdge = (node, start) => {
+            const part = document.createRange();
+            part.selectNodeContents(node);
+            if (start) part.setEnd(range.startContainer, range.startOffset);
+            else part.setStart(range.startContainer, range.startOffset);
+            const content = part.cloneContents();
+            return !content.textContent.replace(/\u200B/g, '') && !content.querySelector('img, button');
+        };
+        const newLine = (place) => {
+            const p = document.createElement('p');
+            p.innerHTML = '<br>';
+            place(p);
+            return p;
+        };
+        const enter = e.inputType === 'insertParagraph';
+        const backward = e.inputType === 'deleteContentBackward';
+
+        if (title && title.contains(el)) {
+            if (enter || e.inputType === 'insertLineBreak') {
+                e.preventDefault();
+                if (atEdge(title, true) && !isEmpty(title)) {
+                    newLine(p => fold.before(p));   // строка перед блоком
+                } else {
+                    const next = title.nextElementSibling || newLine(p => fold.append(p));
+                    this._setCaret(next);
+                }
+                return true;
+            }
+            if (backward && atEdge(title, true)) {
+                e.preventDefault();
+                if (isEmpty(fold)) {
+                    const p = newLine(line => fold.before(line));
+                    fold.remove();
+                    this._setCaret(p);
+                }
+                return true;
+            }
+            if (e.inputType === 'deleteContentForward' && atEdge(title, false)) {
+                e.preventDefault();
+                return true;
+            }
+            return false;
+        }
+
+        const line = el.closest('p');
+        if (!line || line.parentElement !== fold) return false;
+        // не даём первой строке слиться с заголовком
+        if (backward && line.previousElementSibling === title && atEdge(line, true)) {
+            e.preventDefault();
+            this._setCaret(title, true);
+            return true;
+        }
+        // Enter на пустой последней строке — выход из блока
+        if (enter && line === fold.lastElementChild && isEmpty(line)) {
+            e.preventDefault();
+            const p = newLine(next => fold.after(next));
+            if (line.previousElementSibling !== title) line.remove();
+            this._setCaret(p);
+            return true;
+        }
+        return false;
+    }
+
+    _toggleFold(editor) {
+        const sel = window.getSelection();
+        if (!sel.rangeCount || !editor.contains(sel.getRangeAt(0).startContainer)) {
+            this._placeCaretAtEnd(editor);
+        }
+        const range = sel.getRangeAt(0);
+        const elementOf = (n) => n.nodeType === 3 ? n.parentElement : n;
+        const current = elementOf(range.startContainer).closest('.fold-block');
+
+        // повторное нажатие разбирает блок обратно на абзацы
+        if (current && editor.contains(current)) {
+            const title = current.querySelector(':scope > .fold-title');
+            if (title) {
+                const p = document.createElement('p');
+                p.append(...title.childNodes);
+                title.replaceWith(p);
+            }
+            current.replaceWith(...current.childNodes);
+            this._placeCaretAtEnd(editor);
+            return;
+        }
+
+        // «голый» текст сначала оборачиваем в абзацы
+        const isBlock = (n) => /^(P|DIV|UL|OL|BLOCKQUOTE)$/.test(n.nodeName);
+        const { startContainer, startOffset, endContainer, endOffset, collapsed } = range;
+        let p = null;
+        for (const node of [...editor.childNodes]) {
+            if (isBlock(node)) { p = null; continue; }
+            if (!p) { p = document.createElement('p'); node.before(p); }
+            p.append(node);
+            if (node.nodeName === 'BR') p = null;
+        }
+        const topOf = (node, offset) => {
+            if (node === editor) return editor.childNodes[Math.min(offset, editor.childNodes.length - 1)];
+            while (node && node.parentNode !== editor) node = node.parentNode;
+            return node;
+        };
+        const first = topOf(startContainer, startOffset) || editor.lastChild;
+        const last = topOf(endContainer, endOffset) || first;
+        const picked = [];
+        for (let n = first; n; n = n.nextSibling) {
+            picked.push(n);
+            if (n === last) break;
+        }
+
+        // курсор в строке — она станет заголовком; выделено несколько — уйдут внутрь
+        const asTitle = picked.length === 1 && picked[0].nodeName === 'P';
+        let fold;
+        if (asTitle) {
+            fold = this._createFold([...picked[0].childNodes].filter(n => n.nodeName !== 'BR'));
+            picked[0].replaceWith(fold);
+        } else {
+            fold = this._createFold([]);
+            if (picked.length) {
+                picked[0].before(fold);
+                fold.lastElementChild.replaceWith(...picked);
+            } else {
+                editor.append(fold);
+            }
+        }
+        this._setCaret(fold.firstElementChild, true);
     }
 
     /** Кнопка-ссылка вплотную к каретке (пустые/zero-width узлы пропускаются). */

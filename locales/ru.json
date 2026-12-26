@@ -351,6 +351,7 @@
 
     "default_marker_title": "Маркер #{id}",
     "format_quote": "Цитата",
+    "format_fold": "Сворачиваемый блок",
     "format_list": "Маркированный список",
     "format_numbered": "Нумерованный список"
   },
@@ -419,7 +420,8 @@
     "link_tab_marker": "Маркер",
     "link_marker_empty": "Нет маркеров",
     "app_link_marker_default": "Маркер #{id}",
-    "link_marker_missing": "Этот маркер больше недоступен"
+    "link_marker_missing": "Этот маркер больше недоступен",
+    "fold_default_title": "Подробнее"
   },
   "image": {
     "no_file": "Файл не выбран",
