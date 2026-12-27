@@ -1938,19 +1938,36 @@ class ChatView {
         if (!sel.rangeCount || !editor.contains(sel.getRangeAt(0).startContainer)) {
             this._placeCaretAtEnd(editor);
         }
-        const range = sel.getRangeAt(0);
-        const { startContainer, startOffset, endContainer, endOffset } = range;
+        let range = sel.getRangeAt(0);
         const elementOf = (n) => n.nodeType === 3 ? n.parentElement : n;
+
+        // курсор в заголовке блока — цитата относится к первой строке внутри него
+        const title = elementOf(range.startContainer).closest('.fold-title');
+        if (title && title.contains(range.endContainer)) {
+            title.parentElement.classList.remove('collapsed');
+            if (!title.nextElementSibling) title.insertAdjacentHTML('afterend', '<p><br></p>');
+            this._setCaret(title.nextElementSibling);
+            range = sel.getRangeAt(0);
+        }
+        const { startContainer, startOffset, endContainer, endOffset } = range;
+        // работаем внутри самого глубокого блока, в котором лежит всё выделение
+        let root = elementOf(startContainer).closest('.fold-block');
+        while (root && editor.contains(root)) {
+            const head = root.firstElementChild;
+            if (root.contains(endContainer) && !head.contains(startContainer) && !head.contains(endContainer)) break;
+            root = root.parentElement.closest('.fold-block');
+        }
+        if (!root || !editor.contains(root)) root = editor;
         const quote = elementOf(startContainer).closest('blockquote');
 
-        if (quote && editor.contains(quote)) {
+        if (quote && root !== quote && root.contains(quote)) {
             quote.replaceWith(...quote.childNodes);
         } else {
-            const nodes = [...editor.childNodes];
+            const nodes = [...root.childNodes];
             const topIndex = (container, offset) => {
-                if (container === editor) return Math.min(offset, nodes.length - 1);
+                if (container === root) return Math.min(offset, nodes.length - 1);
                 let n = container;
-                while (n.parentNode !== editor) n = n.parentNode;
+                while (n.parentNode !== root) n = n.parentNode;
                 return nodes.indexOf(n);
             };
             const isBlock = (n) => /^(P|DIV|UL|OL|BLOCKQUOTE)$/.test(n.nodeName);
@@ -1962,8 +1979,8 @@ class ChatView {
 
             const wrapper = document.createElement('blockquote');
             const picked = nodes.slice(from, to + 1);
-            if (picked.length) editor.insertBefore(wrapper, picked[0]);
-            else editor.append(wrapper);
+            if (picked.length) root.insertBefore(wrapper, picked[0]);
+            else root.append(wrapper);
             if (picked.some(isBlock)) wrapper.append(...picked);
             else {
                 const p = document.createElement('p');
