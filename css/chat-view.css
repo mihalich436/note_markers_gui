@@ -634,3 +634,9 @@
 /* кнопок стало больше — пусть сжимаются, а не переносятся */
 .static-format-toolbar { flex-wrap: nowrap; }
 .static-format-toolbar .format-btn { flex: 0 1 24px; min-width: 0; padding-left: 0; padding-right: 0; }
+
+/* свёрнутый блок в режиме редактирования */
+.fold-title::before { cursor: pointer; }
+.fold-block.collapsed > :not(.fold-title) { display: none; }
+.fold-block.collapsed > .fold-title { margin-bottom: 0; }
+.fold-block.collapsed > .fold-title::before { transform: none; }

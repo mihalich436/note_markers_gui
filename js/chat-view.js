@@ -195,6 +195,23 @@ class ChatView {
         this.chatInput.addEventListener('paste', handlePaste);
         this.chatMessages.addEventListener('paste', handlePaste);
 
+        // стрелка сворачиваемого блока в режиме редактирования
+        const arrowTitle = (e) => {
+            const title = e.target.closest?.('[contenteditable="true"] .fold-title');
+            return title && e.clientX - title.getBoundingClientRect().left < 24 ? title : null;
+        };
+        for (const el of [this.chatInput, this.chatMessages]) {
+            el.addEventListener('mousedown', (e) => { if (arrowTitle(e)) e.preventDefault(); });
+            el.addEventListener('click', (e) => {
+                const title = arrowTitle(e);
+                if (!title) return;
+                const fold = title.parentElement;
+                const caretInside = fold.contains(window.getSelection().anchorNode);
+                // курсор не должен оставаться в скрытом тексте
+                if (fold.classList.toggle('collapsed') && caretInside) this._setCaret(title, true);
+            });
+        }
+
         // Enter / Backspace / Delete. beforeinput работает и на мобильных клавиатурах
         for (const el of [this.chatInput, this.chatMessages]) {
             el.addEventListener('beforeinput', (e) => this._handleBeforeInput(e));
@@ -605,7 +622,10 @@ class ChatView {
 
         const prevText = textSpan.innerHTML;
         textSpan.contentEditable = 'true';
+        // блоки остаются в том же состоянии, в каком были в сообщении
+        const wasOpen = [...textSpan.querySelectorAll('details')].map(d => d.open);
         textSpan.innerHTML = this._toEditorHtml(this.linkify(msg.text));
+        textSpan.querySelectorAll('.fold-block').forEach((fold, i) => fold.classList.toggle('collapsed', !wasOpen[i]));
 
         cancelBtn.addEventListener('click', (e) => {
             e.stopPropagation();
@@ -1630,6 +1650,7 @@ class ChatView {
         let box = el;
         while (box.lastElementChild && /^(P|UL|OL|LI|BLOCKQUOTE|DIV)$/.test(box.lastElementChild.tagName)) {
             box = box.lastElementChild;
+            if (box.classList.contains('collapsed')) { box = box.firstElementChild; break; }
         }
         range.selectNodeContents(box);
         range.collapse(false);
@@ -1719,6 +1740,21 @@ class ChatView {
     /** Enter/Backspace/Delete внутри сворачиваемого блока. true = обработано. */
     _handleFoldInput(e, range, editor) {
         const el = range.startContainer.nodeType === 3 ? range.startContainer.parentElement : range.startContainer;
+        // Backspace сразу после свёрнутого блока: сначала раскрываем, а не стираем вслепую
+        if (e.inputType === 'deleteContentBackward') {
+            const block = el.closest('p, li, .fold-title');
+            const prev = block?.previousElementSibling;
+            if (prev?.matches('.fold-block.collapsed')) {
+                const before = document.createRange();
+                before.selectNodeContents(block);
+                before.setEnd(range.startContainer, range.startOffset);
+                if (!before.toString().replace(/\u200B/g, '')) {
+                    e.preventDefault();
+                    prev.classList.remove('collapsed');
+                    return true;
+                }
+            }
+        }
         const fold = el.closest('.fold-block');
         if (!fold || !editor.contains(fold)) return false;
         const title = fold.querySelector(':scope > .fold-title');
@@ -1746,6 +1782,7 @@ class ChatView {
                 if (atEdge(title, true) && !isEmpty(title)) {
                     newLine(p => fold.before(p));   // строка перед блоком
                 } else {
+                    fold.classList.remove('collapsed');
                     const next = title.nextElementSibling || newLine(p => fold.append(p));
                     this._setCaret(next);
                 }
