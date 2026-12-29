@@ -570,32 +570,43 @@
 
 /* ====== Кнопка-ссылка на карту/заметку в сообщении ====== */
 .app-link-btn {
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
-    padding: 1px 10px 1px 8px;
-    margin: 0 1px;
-    border: 1px solid #40c057;
-    border-radius: 12px;
-    background: #f1fbf3;
-    color: #2b8e3c;
+    display: inline-block;
+    padding: 0 6px;
+    margin: 0;
+    border: none;
+    border-radius: 5px;
+    background: #e6f6e9;
+    color: #237a34;
     font: inherit;
-    font-size: 13px;
-    cursor: pointer;
-    transition: background 0.15s, border-color 0.15s;
+    line-height: 1.4;
+    text-align: left;
     vertical-align: baseline;
-    line-height: 1.5;
+    cursor: pointer;
+    transition: background 0.15s, color 0.15s;
 }
-.app-link-btn:hover  { background: #e3f7e7; border-color: #2f9e44; }
-.app-link-btn:active { background: #d3f0da; }
+.app-link-btn:hover  { background: #d3efd9; color: #17591f; }
+.app-link-btn:active { background: #c2e7ca; }
 
 .app-link-btn::before {
-    font-size: 12px;
-    line-height: 1;
+    content: "";
+    display: inline-block;
+    width: 0.95em;
+    height: 0.95em;
+    margin-right: 0.3em;
+    vertical-align: -0.12em;
+    background: currentColor;
+    -webkit-mask: var(--app-icon) center / contain no-repeat;
+    mask: var(--app-icon) center / contain no-repeat;
 }
-.app-link-btn[data-app-type="map"]::before  { content: "🗺️"; }
-.app-link-btn[data-app-type="note"]::before { content: "📝"; }
-.app-link-btn[data-app-type="marker"]::before { content: "📍"; }
+.app-link-btn[data-app-type="map"] {
+    --app-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 4 3 6v14l6-2 6 2 6-2V4l-6 2zM9 4v14M15 6v14'/%3E%3C/svg%3E");
+}
+.app-link-btn[data-app-type="note"] {
+    --app-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 3h9l4 4v14H6zM9 11h7M9 15h7'/%3E%3C/svg%3E");
+}
+.app-link-btn[data-app-type="marker"] {
+    --app-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 21s7-6.2 7-11a7 7 0 1 0-14 0c0 4.8 7 11 7 11z'/%3E%3Ccircle cx='12' cy='10' r='2.5'/%3E%3C/svg%3E");
+}
 
 /* В режиме редактирования кнопка не должна менять contenteditable */
 .chat-text[contenteditable="true"] .app-link-btn {
