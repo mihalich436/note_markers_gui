@@ -1999,10 +1999,6 @@ class MarkerApp {
                                 this.openMarkerFromLink(this.initialMarkerId);
                                 this.initialMarkerId = null;
                             }
-
-                            setTimeout(() => {
-                                this.showTooltip(t('map.notification_data_loaded'), 1500);
-                            }, 500);
                         };
                     };
 
@@ -2041,10 +2037,6 @@ class MarkerApp {
                         this.showLabels = this.getShowLabels();
 
                         this.renderMarkers();
-
-                        setTimeout(() => {
-                            this.showTooltip(t('map.notification_data_loaded'), 1500);
-                        }, 500);
                     };
                 }
             } catch (e) {

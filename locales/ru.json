@@ -329,7 +329,6 @@
     "notification_marker_appeared": "Появился маркер",
     "notification_move_cancelled": "Перемещение отменено",
     "notification_new_marker": "Новый маркер",
-    "notification_data_loaded": "Данные загружены",
     "notification_error_update": "Ошибка обновления маркера",
     "notification_error_save": "Ошибка сохранения маркера",
     "notification_error_map_load": "Ошибка загрузки карты",

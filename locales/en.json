@@ -329,7 +329,6 @@
     "notification_marker_appeared": "A marker appeared",
     "notification_move_cancelled": "Move cancelled",
     "notification_new_marker": "New marker",
-    "notification_data_loaded": "Data loaded",
     "notification_error_update": "Error updating marker",
     "notification_error_save": "Error saving marker",
     "notification_error_map_load": "Error loading the map",

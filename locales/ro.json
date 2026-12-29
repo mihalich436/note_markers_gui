@@ -329,7 +329,6 @@
     "notification_marker_appeared": "A apărut un marker",
     "notification_move_cancelled": "Mutare anulată",
     "notification_new_marker": "Marker nou",
-    "notification_data_loaded": "Date încărcate",
     "notification_error_update": "Eroare la actualizarea markerului",
     "notification_error_save": "Eroare la salvarea markerului",
     "notification_error_map_load": "Eroare la încărcarea hărții",

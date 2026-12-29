@@ -329,7 +329,6 @@
     "notification_marker_appeared": "Un marqueur est apparu",
     "notification_move_cancelled": "Déplacement annulé",
     "notification_new_marker": "Nouveau marqueur",
-    "notification_data_loaded": "Données chargées",
     "notification_error_update": "Erreur lors de la mise à jour du marqueur",
     "notification_error_save": "Erreur lors de l'enregistrement du marqueur",
     "notification_error_map_load": "Erreur lors du chargement de la carte",
