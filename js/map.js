@@ -331,6 +331,7 @@ class MarkerApp {
             if (marker) {
                 marker.isUpdated = true;
                 this.drawMarker(marker, false, true);
+                this.pingMarker(marker);
             }
         };
 
@@ -536,6 +537,21 @@ class MarkerApp {
 
         this.updateImageTransform();
         this.renderMarkers();
+    }
+
+    /** Короткая «волна» вокруг маркера, окно которого только что закрыли. */
+    pingMarker(marker) {
+        this.markersLayer.querySelector('.marker-ping')?.remove();
+        const ping = document.createElement('div');
+        const size = marker.size || this.markerSettings.defaultSize;
+        ping.className = 'marker-ping';
+        ping.style.left = `${marker.x}%`;
+        ping.style.top = `${marker.y}%`;
+        ping.style.width = ping.style.height = `${size}px`;
+        ping.style.color = marker.color || this.markerSettings.defaultColor;
+        ping.style.setProperty('--scale', 1 / this.currentZoom);
+        this.markersLayer.appendChild(ping);
+        setTimeout(() => ping.remove(), 1200);
     }
 
     closeViewModal() {

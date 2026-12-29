@@ -1112,3 +1112,31 @@ body {
 }
 .visibility-picker-mini button { margin-top: 22px; }
 .form-buttons .btn { flex: 1; padding: 10px; }
+
+/* Кольцо после закрытия окна маркера: расходится от маркера */
+.marker-ping {
+    position: absolute;
+    z-index: 9;
+    pointer-events: none;
+    transform: translate(-50%, -50%) scale(var(--scale));
+}
+.marker-ping::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border: 3px solid currentColor;
+    border-radius: 50%;
+    box-shadow: 0 0 0 2px #fff, inset 0 0 0 2px #fff;
+    opacity: 0;
+    animation: marker-ping 1.1s ease-out;
+}
+
+@keyframes marker-ping {
+    from { transform: scale(1);   opacity: 1; }
+    to   { transform: scale(2.8); opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .marker-ping::before { animation-name: marker-fade; transform: scale(1.5); }
+    @keyframes marker-fade { from { opacity: 1; } to { opacity: 0; } }
+}
