@@ -2,7 +2,8 @@
  * ChatView — переиспользуемый компонент панели чата/заметок.
  *
  * Не знает ничего про WebSocket и устройство карты.
- * Ссылки на маркеры включаются колбэками getMarkers() -> [{id, title}] и onOpenMarker(id).
+ * Ссылки на маркеры хранят data-map-id и data-app-id. Страница карты передаёт колбэки
+ * getMapId(), getMarkers() -> [{id, title}] и onOpenMarker(id) для маркеров текущей карты.
  * Все действия отдаёт наружу через колбэки.
  *
  * Использование:
@@ -32,6 +33,7 @@ class ChatView {
         this.onDeleteMessage     = options.onDeleteMessage     || (() => {});
         this.onEditDescription   = options.onEditDescription   || (() => {});
         this.getMarkers          = options.getMarkers          || null;
+        this.getMapId            = options.getMapId            || (() => null);
         this.onOpenMarker        = options.onOpenMarker        || (() => {});
 
         // Контекст проекта — для внутренних ссылок
@@ -69,6 +71,8 @@ class ChatView {
         this.linkNoteList    = document.getElementById('linkNoteList');
         this.linkMarkerFilter = document.getElementById('linkMarkerFilter');
         this.linkMarkerList   = document.getElementById('linkMarkerList');
+        this.linkMarkerMap    = document.getElementById('linkMarkerMap');
+        this._markerCache     = new Map();   // mapId -> маркеры других карт
 
         // Состояние диалога
         this._linkDialogTab = 'url';          // 'url' | 'map' | 'note' | 'marker'
@@ -273,6 +277,11 @@ class ChatView {
             this.linkMapFilter.addEventListener('input', () => this._renderLinkList('map'));
             this.linkNoteFilter.addEventListener('input', () => this._renderLinkList('note'));
             this.linkMarkerFilter?.addEventListener('input', () => this._renderLinkList('marker'));
+            this.linkMarkerMap?.addEventListener('change', () => {
+                this._linkSelectedMarker = null;
+                this._updateLinkOkState();
+                this._showMarkersOfSelectedMap();
+            });
 
             this.linkDialogOk.addEventListener('click', () => this._confirmLinkDialog());
             this.linkDialogCancel.addEventListener('click', () => this._closeLinkDialog());
@@ -354,7 +363,9 @@ class ChatView {
     }
 
     setTitle(title) {
-        if (this.titleEl) this.titleEl.textContent = title || t('chat.default_title');
+        if (!this.titleEl) return;
+        this.titleEl.textContent = title || t('chat.default_title');
+        this.titleEl.title = this.titleEl.textContent;
     }
 
     setReadOnly(readOnly) {
@@ -778,6 +789,7 @@ class ChatView {
         this._linkSelectedNote = null;
         this._linkSelectedMarker = null;
         if (this.linkMarkerFilter) this.linkMarkerFilter.value = '';
+        this._markerCache.clear();   // при каждом открытии берём свежие маркеры
 
         if (this.linkDialogUrl)  this.linkDialogUrl.value  = '';
         if (this.linkDialogText) this.linkDialogText.value = selectedText;  // ← вернули
@@ -809,7 +821,7 @@ class ChatView {
             this._ensureAppList('note').then(() => this._renderLinkList('note'));
             setTimeout(() => this.linkNoteFilter?.focus(), 30);
         } else if (tab === 'marker') {
-            this._renderLinkList('marker');
+            this._openMarkerTab();
             setTimeout(() => this.linkMarkerFilter?.focus(), 30);
         } else {
             setTimeout(() => this.linkDialogUrl?.focus(), 30);
@@ -893,6 +905,58 @@ class ChatView {
         return p;
     }
 
+    /* ---------- маркеры: сначала карта, потом маркер ---------- */
+
+    async _openMarkerTab() {
+        const select = this.linkMarkerMap;
+        if (!select) return;
+        this.linkMarkerList.innerHTML =
+            `<div class="link-dialog-list-empty">${escapeHtml(t('chat.link_loading'))}</div>`;
+
+        const current = this.getMapId();
+        const maps = [...await this._ensureAppList('map')];
+        if (current && !maps.some(m => m.id === current)) maps.unshift({ id: current, title: '' });
+
+        // по умолчанию: уже выбранная карта, текущая или первая в списке
+        const previous = Number(select.value);
+        select.replaceChildren(...maps.map(m => new Option(this._appLinkLabel('map', m), m.id)));
+        select.value = String([previous, current, maps[0]?.id].find(id => maps.some(m => m.id === id)) ?? '');
+        select.classList.toggle('hidden', !maps.length);
+
+        await this._showMarkersOfSelectedMap();
+    }
+
+    async _showMarkersOfSelectedMap() {
+        const mapId = Number(this.linkMarkerMap.value);
+        const message = (key) => {
+            this.linkMarkerList.innerHTML =
+                `<div class="link-dialog-list-empty">${escapeHtml(t(key))}</div>`;
+        };
+        if (!mapId) { message('chat.link_map_empty'); return; }
+
+        if (mapId !== this.getMapId() && !this._markerCache.has(mapId)) {
+            message('chat.link_loading');
+            try {
+                this._markerCache.set(mapId, await this._loadMarkers(mapId));
+            } catch (e) {
+                console.error('Failed to load markers:', e);
+                if (Number(this.linkMarkerMap.value) === mapId) message('common.error_connection');
+                return;
+            }
+        }
+        // пока грузили, могли выбрать другую карту
+        if (Number(this.linkMarkerMap.value) === mapId) this._renderLinkList('marker');
+    }
+
+    /** Скрытые маркеры отфильтровывает сервер. */
+    async _loadMarkers(mapId) {
+        const share = this.shareToken ? `?share=${this.shareToken}` : '';
+        const response = await apiRequest(`/maps/${mapId}/markers`); //only for editors, no access by share token
+        if (!response.ok) throw new Error('bad response');
+        const data = await response.json();
+        return data.map(m => ({ id: m.id, title: m.title || '' }));
+    }
+
     _renderLinkList(type) {
         const listEl   = { map: this.linkMapList, note: this.linkNoteList, marker: this.linkMarkerList }[type];
         const filterEl = { map: this.linkMapFilter, note: this.linkNoteFilter, marker: this.linkMarkerFilter }[type];
@@ -903,7 +967,10 @@ class ChatView {
 
         let cache;
         if (type === 'marker') {
-            cache = this.getMarkers ? this.getMarkers() : [];
+            const mapId = Number(this.linkMarkerMap?.value);
+            if (mapId && mapId === this.getMapId()) cache = this.getMarkers();
+            else cache = this._markerCache.get(mapId);
+            if (!cache) return;   // ещё грузится
         } else {
             cache = type === 'map' ? this._mapsCache : this._notesCache;
             const loading = type === 'map' ? this._mapsLoading : this._notesLoading;
@@ -978,6 +1045,7 @@ class ChatView {
         btn.className = 'app-link-btn';
         btn.dataset.appType = type;
         btn.dataset.appId   = String(item.id);
+        if (type === 'marker') btn.dataset.mapId = this.linkMarkerMap.value;
         btn.setAttribute('contenteditable', 'false');
 
         const custom = (this.linkDialogText.value || '').trim();
@@ -1058,7 +1126,14 @@ class ChatView {
         const type = btn.dataset.appType;
         const id   = Number(btn.dataset.appId);
         if (!type || !id) return;
-        if (type === 'marker') { this.onOpenMarker(id); return; }
+        if (type === 'marker') {
+            const current = this.getMapId();
+            const mapId = Number(btn.dataset.mapId) || current;
+            if (!mapId) return;
+            if (mapId === current) this.onOpenMarker(id);
+            else window.open(`${this._buildAppUrl('map', mapId)}&markerId=${id}`, '_blank', 'noopener');
+            return;
+        }
         if (type !== 'map' && type !== 'note') return;
         const href = this._buildAppUrl(type, id);
         window.open(href, '_blank', 'noopener');
@@ -1392,6 +1467,8 @@ class ChatView {
                 btn.setAttribute('class', 'app-link-btn');
                 btn.setAttribute('data-app-type', type);
                 btn.setAttribute('data-app-id', id);
+                const mapId = child.getAttribute('data-map-id') || '';
+                if (type === 'marker' && /^\d+$/.test(mapId)) btn.setAttribute('data-map-id', mapId);
                 btn.setAttribute('contenteditable', 'false');
                 out.push(btn);
                 continue;
@@ -1608,9 +1685,9 @@ class ChatView {
 
         const box = document.createElement('div');
         box.innerHTML = clean;
-        // ссылки на маркеры имеют смысл только на карте
-        if (!this.getMarkers) {
-            box.querySelectorAll('[data-app-type="marker"]').forEach(b => b.replaceWith(b.textContent));
+        // старая ссылка на маркер без номера карты понятна только внутри своей карты
+        if (!this.getMapId()) {
+            box.querySelectorAll('[data-app-type="marker"]:not([data-map-id])').forEach(b => b.replaceWith(b.textContent));
         }
         // один абзац вставляем «в строку», чтобы не разрывать текущий
         const single = box.children.length === 1 && box.firstElementChild.tagName === 'P';

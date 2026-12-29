@@ -98,6 +98,7 @@
                 <button type="button" class="link-dialog-tab active" data-link-tab="url"  data-i18n="chat.link_tab_url">URL</button>
                 <button type="button" class="link-dialog-tab"        data-link-tab="map"  data-i18n="chat.link_tab_map">Map</button>
                 <button type="button" class="link-dialog-tab"        data-link-tab="note" data-i18n="chat.link_tab_note">Note</button>
+                <button type="button" class="link-dialog-tab"        data-link-tab="marker" data-i18n="chat.link_tab_marker">Marker</button>
             </div>
 
             <!-- Вкладка «Ссылка» -->
@@ -117,6 +118,14 @@
                 <input type="text" id="linkNoteFilter" class="link-dialog-filter"
                        data-i18n-placeholder="chat.link_filter_placeholder" placeholder="Search..." />
                 <div id="linkNoteList" class="link-dialog-list"></div>
+            </div>
+
+            <!-- Вкладка «Маркер» -->
+            <div class="link-dialog-pane hidden" data-link-pane="marker">
+                <select id="linkMarkerMap" class="link-dialog-filter"></select>
+                <input type="text" id="linkMarkerFilter" class="link-dialog-filter"
+                       data-i18n-placeholder="chat.link_filter_placeholder" placeholder="Search..." />
+                <div id="linkMarkerList" class="link-dialog-list"></div>
             </div>
 
             <input type="text" id="linkDialogText"

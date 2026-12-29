@@ -37,6 +37,8 @@ class MarkerApp {
 
         const urlParams = new URLSearchParams(window.location.search);
         this.mapId = urlParams.get('mapId');
+        // переход по ссылке на маркер из другой карты или заметки
+        this.initialMarkerId = Number(urlParams.get('markerId')) || null;
         this.shareToken = urlParams.get('share');
 
         // ChatView создаётся позже — после получения userId/currentRole/userIdToNick
@@ -283,6 +285,7 @@ class MarkerApp {
             currentUserId: this.userId,
             currentRole: this.currentRole,
             userIdToNick: this.userIdToNick,
+            getMapId: () => Number(this.mapId),
             getMarkers: () => this.markers.map(m => ({
                 id: m.id,
                 title: m.title || this.markerDefaultTitle(m.id),
@@ -501,7 +504,38 @@ class MarkerApp {
         }
         if (!this.editPanel.classList.contains('hidden')) this.closeEditPanel.click();
         this.selectMarker(markerId);
-        this.centerOnMarker(marker);
+        this.focusMarker(marker);
+    }
+
+    /**
+     * Переход по ссылке: карта заполняет экран по меньшей стороне (без полос фона),
+     * маркер ставится по центру, насколько позволяют края карты.
+     */
+    focusMarker(marker) {
+        const box = this.imageContainer.getBoundingClientRect();
+        const width = this.transformContainer.offsetWidth;    // размеры без учёта масштаба
+        const height = this.transformContainer.offsetHeight;
+        if (!width || !height) return;
+
+        const cover = Math.max(box.width / width, box.height / height);
+        this.currentZoom = Math.min(cover, this.maxZoom);
+
+        // на широком экране окно сообщений закрывает правую часть карты
+        const view = document.getElementById('viewModalContent');
+        const covered = view.classList.contains('hidden') || view.offsetWidth > box.width * 0.6
+            ? 0 : view.offsetWidth;
+
+        const clamp = (value, scaled, visible) => {
+            const limit = Math.abs(scaled - visible) / 2;
+            return Math.min(Math.max(value, -limit), limit);
+        };
+        const scaledW = width * this.currentZoom;
+        const scaledH = height * this.currentZoom;
+        this.imagePosition.x = clamp((50 - marker.x) / 100 * scaledW - covered / 2, scaledW, box.width);
+        this.imagePosition.y = clamp((50 - marker.y) / 100 * scaledH, scaledH, box.height);
+
+        this.updateImageTransform();
+        this.renderMarkers();
     }
 
     closeViewModal() {
@@ -1944,6 +1978,11 @@ class MarkerApp {
                             this.showLabels = this.getShowLabels();
 
                             this.renderMarkers();
+
+                            if (this.initialMarkerId) {
+                                this.openMarkerFromLink(this.initialMarkerId);
+                                this.initialMarkerId = null;
+                            }
 
                             setTimeout(() => {
                                 this.showTooltip(t('map.notification_data_loaded'), 1500);
