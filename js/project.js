@@ -146,22 +146,6 @@ async function loadProject() {
     }
 }
 
-function displayProjectInfo(project) {
-    const container = document.getElementById('projectInfo');
-    container.innerHTML = `
-        <div style="display: flex; justify-content: space-between; align-items: center;">
-            <div style="display: flex; justify-content: center; align-items: center;">
-                <h2>${escapeHtml(project.title)}</h2>
-            </div>
-        </div>
-        <div style="margin: 15px 0;">
-            <div id="projectFullDesc" style="${project.description ? '' : 'display: none;'} margin-top: 10px; padding: 15px; background: #f8f9fa; border-radius: 8px;">
-                ${project.description ? escapeHtml(project.description) : escapeHtml(t('common.description_missing'))}
-            </div>
-        </div>
-    `;
-}
-
 // ============ ЗАГРУЗКА ДАННЫХ ============
 async function loadMaps() {
     try {
@@ -308,162 +292,69 @@ function renderItems() {
     const total = folders.length + maps.length + notes.length;
 
     if (total === 0) {
-        container.innerHTML = `<p style="color: #666; text-align: center;">${escapeHtml(t('project.empty'))}</p>`;
+        const hint = window.currentRole === 'ADMIN'
+            ? `<p>${escapeHtml(t('project.empty_hint'))}</p>` : '';
+        container.innerHTML = `<div class="empty-state"><p>${escapeHtml(t('project.empty'))}</p>${hint}</div>`;
         return;
     }
 
-    const parts = [];
-    notes.forEach(n => parts.push(renderNoteItem(n)));
-    maps.forEach(m => parts.push(renderMapItem(m)));
-    folders.forEach(f => parts.push(renderFolderItem(f)));
-
-    container.innerHTML = parts.join('');
+    // Заметки, карты, папки в конце
+    container.innerHTML = [
+        ...notes.map(n => renderCard('note', n)),
+        ...maps.map(m => renderCard('map', m)),
+        ...folders.map(f => renderCard('folder', f))
+    ].join('');
 }
 
-function renderFolderItem(folder) {
-    const isVisible = folder.visibility !== false;
-    const isAdmin = window.currentRole === 'ADMIN';
+const OPEN_HANDLERS = { folder: 'openFolder', note: 'openNote', map: 'openMap' };
 
-    const menuDiv = !isAdmin ? '' : `
-        <div class="map-menu-container">
-            <button class="menu-trigger-btn" onclick="event.stopPropagation(); toggleItemMenu('folder', ${folder.id}, this)">⋮</button>
-            <div id="folder-menu-${folder.id}" class="map-context-menu">
-                <div class="menu-item" onclick="event.stopPropagation(); toggleFolderVisibilityFromCard(${folder.id})">
-                    ${escapeHtml(isVisible ? t('project.menu_hide_folder') : t('project.menu_show_folder'))}
-                </div>
-                <div class="menu-item" onclick="event.stopPropagation(); editFolderFromCard(${folder.id})">✏️ ${escapeHtml(t('common.edit'))}</div>
-                <div class="menu-item menu-item-danger" onclick="event.stopPropagation(); deleteFolderFromCard(${folder.id})">🗑️ ${escapeHtml(t('common.delete'))}</div>
-            </div>
-        </div>`;
+function findItem(type, id) {
+    const lists = { folder: projectFolders, note: projectNotes, map: projectMaps };
+    return lists[type].find(item => item.id === id) || null;
+}
+
+function renderCard(type, item) {
+    const hidden = item.visibility === false ? ' invisible' : '';
+    const menuButton = window.currentRole !== 'ADMIN' ? '' : `
+        <button type="button" class="menu-trigger-btn"
+                onclick="event.stopPropagation(); toggleItemMenu('${type}', ${item.id}, this)">⋮</button>`;
 
     return `
-        <div class="map-item folder-item${isVisible ? '' : ' invisible'}" data-type="folder" data-folder-id="${folder.id}"
-             onclick="openFolder(${folder.id})">
+        <div class="map-item ${type}-item${hidden}" onclick="${OPEN_HANDLERS[type]}(${item.id})">
             <div class="map-item-header">
-                <div class="map-title${isVisible ? '' : ' invisible'}">📁 ${escapeHtml(folder.title)}</div>
-                ${menuDiv}
-            </div>
-            <button class="expand-btn" onclick="event.stopPropagation(); toggleItemDescription('folder', ${folder.id})">
-                ${escapeHtml(t('common.description_toggle_open'))}
-            </button>
-            <div id="folder-desc-${folder.id}" class="map-description hidden">
-                ${folder.description ? escapeHtml(folder.description) : escapeHtml(t('common.description_missing'))}
-            </div>
-        </div>
-    `;
-}
-
-function renderMapItem(map) {
-    const isVisible = map.visibility !== false;
-    const isAdmin = window.currentRole === 'ADMIN';
-    const menuDiv = !isAdmin ? '' : `
-        <div class="map-menu-container">
-            <button class="menu-trigger-btn" onclick="event.stopPropagation(); toggleItemMenu('map', ${map.id}, this)">⋮</button>
-            <div id="map-menu-${map.id}" class="map-context-menu">
-                <div class="menu-item" onclick="event.stopPropagation(); toggleMapVisibilityFromCard(${map.id})">
-                    ${escapeHtml(isVisible ? t('project.menu_hide_map') : t('project.menu_show_map'))}
+                ${icon(`type_${type}`, 'type-icon')}
+                <div class="map-title${hidden}">${escapeHtml(item.title)}</div>
+                <div class="card-actions">
+                    ${descriptionButton(item.description, `showItemDescription('${type}', ${item.id}, this)`)}
+                    ${menuButton}
                 </div>
-                <div class="menu-item" onclick="event.stopPropagation(); editMapFromCard(${map.id})">✏️ ${escapeHtml(t('common.edit'))}</div>
-                <div class="menu-item menu-item-danger" onclick="event.stopPropagation(); deleteMapFromCard(${map.id})">🗑️ ${escapeHtml(t('common.delete'))}</div>
             </div>
         </div>`;
+}
 
-    return `
-        <div class="map-item${isVisible ? '' : ' invisible'}" data-type="map" data-map-id="${map.id}"
-             onclick="openMap(${map.id})">
-            <div class="map-item-header">
-                <div class="map-title${isVisible ? '' : ' invisible'}">🗺️ ${escapeHtml(map.title)}</div>
-                ${menuDiv}
-            </div>
-            <button class="expand-btn" onclick="event.stopPropagation(); toggleItemDescription('map', ${map.id})">
-                ${escapeHtml(t('common.description_toggle_open'))}
-            </button>
-            <div id="map-desc-${map.id}" class="map-description hidden">
-                ${map.description ? escapeHtml(map.description) : escapeHtml(t('common.description_missing'))}
-            </div>
+// ============ МЕНЮ И ОПИСАНИЯ ============
+function showItemDescription(type, id, button) {
+    const item = findItem(type, id);
+    if (item) togglePopup(button, escapeHtml(item.description), 'description');
+}
+
+function toggleItemMenu(type, id, button) {
+    const item = findItem(type, id);
+    if (!item) return;
+    const name = type.charAt(0).toUpperCase() + type.slice(1); // Map, Note, Folder
+    const isVisible = item.visibility !== false;
+    const action = isVisible ? 'hide' : 'show';
+
+    togglePopup(button, `
+        <div class="menu-item" onclick="toggle${name}VisibilityFromCard(${id})">
+            ${icon(`menu_${action}`)}${escapeHtml(t(`project.menu_${action}_${type}`))}
         </div>
-    `;
-}
-
-function renderNoteItem(note) {
-    const isVisible = note.visibility !== false;
-    const isAdmin = window.currentRole === 'ADMIN';
-    const menuDiv = !isAdmin ? '' : `
-        <div class="map-menu-container">
-            <button class="menu-trigger-btn" onclick="event.stopPropagation(); toggleItemMenu('note', ${note.id}, this)">⋮</button>
-            <div id="note-menu-${note.id}" class="map-context-menu">
-                <div class="menu-item" onclick="event.stopPropagation(); toggleNoteVisibilityFromCard(${note.id})">
-                    ${escapeHtml(isVisible ? t('project.menu_hide_note') : t('project.menu_show_note'))}
-                </div>
-                <div class="menu-item" onclick="event.stopPropagation(); editNoteFromCard(${note.id})">✏️ ${escapeHtml(t('common.edit'))}</div>
-                <div class="menu-item menu-item-danger" onclick="event.stopPropagation(); deleteNoteFromCard(${note.id})">🗑️ ${escapeHtml(t('common.delete'))}</div>
-            </div>
-        </div>`;
-
-    return `
-        <div class="map-item note-item${isVisible ? '' : ' invisible'}" data-type="note" data-note-id="${note.id}"
-             onclick="openNote(${note.id})">
-            <div class="map-item-header">
-                <div class="map-title${isVisible ? '' : ' invisible'}">📝 ${escapeHtml(note.title)}</div>
-                ${menuDiv}
-            </div>
-            <button class="expand-btn" onclick="event.stopPropagation(); toggleItemDescription('note', ${note.id})">
-                ${escapeHtml(t('common.description_toggle_open'))}
-            </button>
-            <div id="note-desc-${note.id}" class="map-description hidden">
-                ${note.description ? escapeHtml(note.description) : escapeHtml(t('common.description_missing'))}
-            </div>
+        <div class="menu-item" onclick="edit${name}FromCard(${id})">
+            ${icon('menu_edit')}${escapeHtml(t('common.edit'))}
         </div>
-    `;
-}
-
-function toggleItemDescription(type, id) {
-    event.stopPropagation();
-    const prefixMap = { map: 'map', note: 'note', folder: 'folder' };
-    const prefix = prefixMap[type] || type;
-    const descElement = document.getElementById(`${prefix}-desc-${id}`);
-    if (!descElement) return;
-    const btn = descElement.previousElementSibling;
-
-    if (descElement.classList.contains('hidden')) {
-        descElement.classList.remove('hidden');
-        if (btn) btn.textContent = t('common.description_toggle_close');
-    } else {
-        descElement.classList.add('hidden');
-        if (btn) btn.textContent = t('common.description_toggle_open');
-    }
-}
-
-// ============ КОНТЕКСТНЫЕ МЕНЮ ============
-function closeAllItemMenus() {
-    document.querySelectorAll('.map-context-menu.active').forEach(menu => menu.classList.remove('active'));
-    const wrapper = document.getElementById('addButtonWrapper');
-    if (wrapper) wrapper.style.display = 'flex';
-}
-
-function toggleItemMenu(type, id, btn) {
-    event.stopPropagation();
-    const menu = document.getElementById(`${type}-menu-${id}`);
-    if (!menu) return;
-    const isActive = menu.classList.contains('active');
-
-    closeAllItemMenus();
-
-    if (!isActive) {
-        const wrapper = document.getElementById('addButtonWrapper');
-        if (wrapper) wrapper.style.display = 'none';
-        menu.classList.add('active');
-        setTimeout(() => {
-            document.addEventListener('click', function closeMenu(e) {
-                if (!menu.contains(e.target) && e.target !== btn) {
-                    menu.classList.remove('active');
-                    document.removeEventListener('click', closeMenu);
-                    const w = document.getElementById('addButtonWrapper');
-                    if (w) w.style.display = 'flex';
-                }
-            });
-        }, 0);
-    }
+        <div class="menu-item menu-item-danger" onclick="delete${name}FromCard(${id})">
+            ${icon('menu_delete')}${escapeHtml(t('common.delete'))}
+        </div>`, 'menu');
 }
 
 // ============ ДАННЫЕ ИЗ МАССИВОВ ============
@@ -511,17 +402,14 @@ function editMapFromCard(mapId) {
     if (data) {
         editMap(data.id, data.title, data.description, data.imageUrl, data.visibility, data.isFile, data.parentId);
     }
-    closeAllItemMenus();
 }
 
 async function toggleMapVisibilityFromCard(mapId) {
-    closeAllItemMenus();
     const data = getMapDataById(mapId);
     if (data) await toggleMapVisibility(mapId, !data.visibility);
 }
 
 function deleteMapFromCard(mapId) {
-    closeAllItemMenus();
     deleteMap(mapId);
 }
 
@@ -530,17 +418,14 @@ function editNoteFromCard(noteId) {
     if (data) {
         editNote(data.id, data.title, data.description, data.visibility, data.parentId);
     }
-    closeAllItemMenus();
 }
 
 async function toggleNoteVisibilityFromCard(noteId) {
-    closeAllItemMenus();
     const data = getNoteDataById(noteId);
     if (data) await toggleNoteVisibility(noteId, !data.visibility);
 }
 
 function deleteNoteFromCard(noteId) {
-    closeAllItemMenus();
     deleteNote(noteId);
 }
 
@@ -549,17 +434,14 @@ function editFolderFromCard(folderId) {
     if (data) {
         editFolder(data.id, data.title, data.description, data.parentId, data.visibility);
     }
-    closeAllItemMenus();
 }
 
 async function toggleFolderVisibilityFromCard(folderId) {
-    closeAllItemMenus();
     const data = getFolderDataById(folderId);
     if (data) await toggleFolderVisibility(folderId, !data.visibility);
 }
 
 function deleteFolderFromCard(folderId) {
-    closeAllItemMenus();
     openDeleteFolderModal(folderId);
 }
 
@@ -601,12 +483,14 @@ async function updateMap(id, title, description, imageUrl, visibility, file, par
                 renderItems();
             }
             showMessage(t('project.map_updated'), 'success');
+            return true;
         } else {
             showMessage(t('project.error_update_map'));
         }
     } catch (error) {
         showMessage(t('project.error_update_map'));
     }
+    return false;
 }
 
 async function toggleMapVisibility(id, visibility) {
@@ -1113,7 +997,8 @@ document.getElementById('mapForm').addEventListener('submit', async (e) => {
     const isFile = (fileRadio && fileRadio.checked);
 
     if (editingMapId) {
-        await updateMap(editingMapId, title, description, imageUrl, visibility, isFile, parentId);
+        const saved = await updateMap(editingMapId, title, description, imageUrl, visibility, isFile, parentId);
+        if (!saved) mapId = null;
     } else {
         mapId = await createMap(title, description, imageUrl, visibility, isFile, parentId);
     }
@@ -1352,7 +1237,6 @@ function compressToJPG(file) {
 // ============ КЛАВИШИ / КЛИКИ ============
 document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') {
-        closeAllItemMenus();
         closeFabMenu();
         closeDeleteFolderModal();
     }

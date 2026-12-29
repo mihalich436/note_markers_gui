@@ -30,19 +30,17 @@
             </div>
         </div>
 
-        <!-- <div class="card header">
-            <div id="projectInfo">
-                <div style="text-align: center;" data-i18n="common.loading_project">Loading project...</div>
-            </div>
-        </div> -->
-
         <div class="card">
             <div id="breadcrumbs" class="breadcrumbs-wrapper"></div>
 
             <div class="tabs-filter">
                 <button class="tab-btn active" data-filter="all" onclick="setFilter('all')" data-i18n="project.tab_all">All</button>
-                <button class="tab-btn" data-filter="notes" onclick="setFilter('notes')" data-i18n="project.tab_notes">📝 Notes</button>
-                <button class="tab-btn" data-filter="maps" onclick="setFilter('maps')" data-i18n="project.tab_maps">🗺️ Maps</button>
+                <button class="tab-btn" data-filter="notes" onclick="setFilter('notes')">
+                    <img class="ui-icon" src="./icons/type_note.svg" alt=""><span data-i18n="project.tab_notes">Notes</span>
+                </button>
+                <button class="tab-btn" data-filter="maps" onclick="setFilter('maps')">
+                    <img class="ui-icon" src="./icons/type_map.svg" alt=""><span data-i18n="project.tab_maps">Maps</span>
+                </button>
             </div>
 
             <div id="itemsList" class="maps-list">
@@ -216,9 +214,15 @@
 
     <div id="addButtonWrapper" class="fab-wrapper">
         <div id="fabMenu" class="fab-menu">
-            <button class="fab-menu-item" onclick="showCreateFolderModal()" data-i18n="project.fab_folder">📁 Folder</button>
-            <button class="fab-menu-item" onclick="showCreateMapModal()" data-i18n="project.fab_map">🗺️ Map</button>
-            <button class="fab-menu-item" onclick="showCreateNoteModal()" data-i18n="project.fab_note">📝 Note</button>
+            <button class="fab-menu-item" onclick="showCreateFolderModal()">
+                <img class="ui-icon" src="./icons/type_folder.svg" alt=""><span data-i18n="project.fab_folder">Folder</span>
+            </button>
+            <button class="fab-menu-item" onclick="showCreateMapModal()">
+                <img class="ui-icon" src="./icons/type_map.svg" alt=""><span data-i18n="project.fab_map">Map</span>
+            </button>
+            <button class="fab-menu-item" onclick="showCreateNoteModal()">
+                <img class="ui-icon" src="./icons/type_note.svg" alt=""><span data-i18n="project.fab_note">Note</span>
+            </button>
         </div>
         <button id="addButton" class="fab" onclick="toggleFabMenu(event)" data-i18n-aria-label="project.fab_create" aria-label="Create">+</button>
     </div>

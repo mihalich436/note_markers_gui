@@ -160,3 +160,78 @@ document.addEventListener('click', function(event) {
         menu.classList.remove('active');
     }
 });
+
+// ============ ИКОНКИ ============
+function icon(name, className = 'ui-icon') {
+    return `<img class="${className}" src="./icons/${name}.svg" alt="" draggable="false">`;
+}
+
+// ============ ВСПЛЫВАЮЩЕЕ ОКНО (меню и описания) ============
+// Открыто всегда только одно.
+let activePopup = null;
+
+function closePopup() {
+    if (!activePopup) return;
+    activePopup.element.remove();
+    activePopup = null;
+}
+
+/**
+ * @param {HTMLElement} anchor — кнопка, рядом с которой открыть окно
+ * @param {string} html — содержимое
+ * @param {'menu'|'description'} kind
+ */
+function togglePopup(anchor, html, kind) {
+    const sameButton = activePopup && activePopup.anchor === anchor;
+    closePopup();
+    if (sameButton) return;
+
+    const element = document.createElement('div');
+    element.className = `popup popup-${kind}`;
+    element.innerHTML = html;
+    // Нажатие по пункту меню или по описанию закрывает окно
+    element.addEventListener('click', closePopup);
+    document.body.appendChild(element);
+
+    const rect = anchor.getBoundingClientRect();
+    const gap = 4;
+    const left = Math.max(12, rect.right - element.offsetWidth);
+    let top = rect.bottom + gap;
+    // Если снизу не помещается — открываем над кнопкой
+    if (top + element.offsetHeight > window.innerHeight - 8) {
+        top = Math.max(8, rect.top - element.offsetHeight - gap);
+    }
+    element.style.left = `${left}px`;
+    element.style.top = `${top}px`;
+
+    activePopup = { element, anchor, kind };
+}
+
+// Фаза перехвата: срабатывает раньше onclick карточки
+document.addEventListener('click', (e) => {
+    if (!activePopup) return;
+    if (activePopup.element.contains(e.target) || activePopup.anchor.contains(e.target)) return;
+
+    // Мимо меню — только закрываем. Мимо описания — закрываем, а нажатие работает как обычно
+    if (activePopup.kind === 'menu') {
+        e.preventDefault();
+        e.stopPropagation();
+    }
+    closePopup();
+}, true);
+
+document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') closePopup();
+});
+window.addEventListener('resize', closePopup);
+window.addEventListener('scroll', (e) => {
+    if (activePopup && !activePopup.element.contains(e.target)) closePopup();
+}, true);
+
+// Кнопка «i». Без описания не выводится
+function descriptionButton(description, onClick) {
+    if (!description || !description.trim()) return '';
+    const label = escapeHtml(t('common.description'));
+    return `<button type="button" class="card-icon-btn" title="${label}" aria-label="${label}"
+        onclick="event.stopPropagation(); ${onClick}">${icon('info')}</button>`;
+}

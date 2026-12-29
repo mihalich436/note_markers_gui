@@ -15,26 +15,6 @@ async function loadProjects() {
     }
 }
 
-function getProjectContextDiv(project) {
-    return project.owner ? `
-        <div class="project-menu-container">
-            <button class="menu-trigger-btn" onclick="event.stopPropagation(); toggleProjectMenu(${project.id}, this)">
-                ⋮
-            </button>
-            <div id="menu-${project.id}" class="project-context-menu">
-                <div class="menu-item" onclick="event.stopPropagation(); editProjectFromCard(${project.id})">
-                    ✏️ ${escapeHtml(t('common.edit'))}
-                </div>
-                <div class="menu-item" onclick="event.stopPropagation(); shareProject(${project.id})">
-                    👥 ${escapeHtml(t('common.share'))}
-                </div>
-                <div class="menu-item menu-item-danger" onclick="event.stopPropagation(); deleteProjectFromCard(${project.id})">
-                    🗑️ ${escapeHtml(t('common.delete'))}
-                </div>
-            </div>
-        </div>` : '';
-}
-
 function displayProjects(projects) {
     const container = document.getElementById('projectsList');
 
@@ -44,88 +24,44 @@ function displayProjects(projects) {
     }
 
     container.innerHTML = projects.map(project => `
-        <div class="project-card" data-project-id="${project.id}" data-project-title="${escapeHtml(project.title)}" data-project-description="${escapeHtml(project.description || '')}" onclick="openProject(${project.id})">
+        <div class="project-card" onclick="openProject(${project.id})">
             <div class="project-card-header">
                 <div class="project-title">${escapeHtml(project.title)}</div>
-                ${getProjectContextDiv(project)}
-            </div>
-            <button class="expand-btn" onclick="event.stopPropagation(); toggleDescription(${project.id})">
-                ${escapeHtml(t('projects.description_toggle'))}
-            </button>
-            <div id="desc-${project.id}" class="project-description hidden">
-                ${project.description ? escapeHtml(project.description) : escapeHtml(t('common.description_missing'))}
+                <div class="card-actions">
+                    ${descriptionButton(project.description, `showProjectDescription(${project.id}, this)`)}
+                    ${project.owner ? `<button type="button" class="menu-trigger-btn"
+                        onclick="event.stopPropagation(); toggleProjectMenu(${project.id}, this)">⋮</button>` : ''}
+                </div>
             </div>
         </div>
     `).join('');
 }
 
-function closeAllMenus() {
-    document.querySelectorAll('.project-context-menu.active').forEach(menu => {
-        menu.classList.remove('active');
-    });
-    const addBtn = document.getElementById('addButton');
-    if (addBtn) addBtn.style.display = 'flex';
+function findProject(projectId) {
+    return currentProjects.find(p => p.id === projectId) || null;
 }
 
-function toggleProjectMenu(projectId, btn) {
-    event.stopPropagation();
-    const menu = document.getElementById(`menu-${projectId}`);
-    const isActive = menu.classList.contains('active');
-
-    closeAllMenus();
-
-    if (!isActive) {
-        const addBtn = document.getElementById('addButton');
-        if (addBtn) addBtn.style.display = 'none';
-        menu.classList.add('active');
-        setTimeout(() => {
-            document.addEventListener('click', function closeMenu(e) {
-                if (!menu.contains(e.target) && e.target !== btn) {
-                    menu.classList.remove('active');
-                    document.removeEventListener('click', closeMenu);
-                    const addBtn = document.getElementById('addButton');
-                    if (addBtn) addBtn.style.display = 'flex';
-                }
-            });
-        }, 0);
-    }
+function showProjectDescription(projectId, button) {
+    const project = findProject(projectId);
+    if (project) togglePopup(button, escapeHtml(project.description), 'description');
 }
 
-function getProjectCardData(projectId) {
-    const card = document.querySelector(`.project-card[data-project-id="${projectId}"]`);
-    if (card) {
-        return {
-            title: card.getAttribute('data-project-title'),
-            description: card.getAttribute('data-project-description')
-        };
-    }
-    return null;
+function toggleProjectMenu(projectId, button) {
+    togglePopup(button, `
+        <div class="menu-item" onclick="editProjectFromCard(${projectId})">
+            ${icon('menu_edit')}${escapeHtml(t('common.edit'))}
+        </div>
+        <div class="menu-item" onclick="shareProject(${projectId})">
+            ${icon('menu_share')}${escapeHtml(t('common.share'))}
+        </div>
+        <div class="menu-item menu-item-danger" onclick="deleteProject(${projectId})">
+            ${icon('menu_delete')}${escapeHtml(t('common.delete'))}
+        </div>`, 'menu');
 }
 
 function editProjectFromCard(projectId) {
-    const projectData = getProjectCardData(projectId);
-    if (projectData) {
-        editProject(projectId, projectData.title, projectData.description);
-    }
-    closeAllMenus();
-}
-
-function deleteProjectFromCard(projectId) {
-    closeAllMenus();
-    deleteProject(projectId);
-}
-
-function toggleDescription(projectId) {
-    const descElement = document.getElementById(`desc-${projectId}`);
-    const btn = descElement.previousElementSibling;
-
-    if (descElement.classList.contains('hidden')) {
-        descElement.classList.remove('hidden');
-        btn.textContent = t('common.description_toggle_close');
-    } else {
-        descElement.classList.add('hidden');
-        btn.textContent = t('projects.description_toggle');
-    }
+    const project = findProject(projectId);
+    if (project) editProject(projectId, project.title, project.description || '');
 }
 
 function openProject(projectId) {
@@ -133,7 +69,6 @@ function openProject(projectId) {
 }
 
 function shareProject(projectId) {
-    closeAllMenus();
     window.location.href = `./share.html?id=${projectId}`;
 }
 
@@ -224,10 +159,6 @@ document.getElementById('projectForm').addEventListener('submit', async (e) => {
     } else {
         await createProject(title, description);
     }
-});
-
-document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape') closeAllMenus();
 });
 
 // Инициализация: дождаться i18n, потом загружать данные
