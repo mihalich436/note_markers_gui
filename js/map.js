@@ -265,6 +265,9 @@ class MarkerApp {
         // Окно загрузки изображения
         this.initImageUpload();
 
+        // Системная кнопка "назад" закрывает открытое окно
+        this.initBackButton();
+
         // Загрузка карты (внутри создастся ChatView)
         this.loadMap();
 
@@ -276,6 +279,45 @@ class MarkerApp {
             this.wsClient.disconnect();
         });
         this.wsClient.connect();
+    }
+
+    /* ================= Системная кнопка "назад" ================= */
+
+    initBackButton() {
+        // CloseWatcher ловит системную кнопку/жест "назад", но не кнопку в браузере
+        if (!('CloseWatcher' in window) || !window.matchMedia('(pointer: coarse)').matches) return;
+
+        const viewModal = document.getElementById('viewModalContent');
+        const windows = [
+            [viewModal, () => this.closeViewModal()],
+            [this.editPanel, () => this.closeEditPanel.click()],
+            [this.markersPanel, () => this.closeMarkersPanel.click()],
+            [this.helpModal, () => this.closeHelp()],
+            [this.markerSettingsModal, () => this.closeSettingsBtn.click(),
+                () => this.markerSettingsModal.style.display === 'block'],
+            [this.fileMenu, () => this.fileMenu.classList.add('hidden')],
+            [this.contextMenu, () => this.closeContextMenu()],
+        ];
+
+        // Последний созданный watcher срабатывает первым,
+        // поэтому окна закрываются в порядке, обратном открытию
+        windows.forEach(([element, close, isOpen = () => !element.classList.contains('hidden')]) => {
+            let watcher = null;
+            const sync = () => {
+                if (isOpen() && !watcher) {
+                    watcher = new CloseWatcher();
+                    watcher.onclose = () => {
+                        watcher = null;
+                        close();
+                    };
+                } else if (!isOpen() && watcher) {
+                    watcher.destroy();
+                    watcher = null;
+                }
+            };
+            new MutationObserver(sync).observe(element, { attributeFilter: ['class', 'style'] });
+            sync();
+        });
     }
 
     /* ================= ChatView ================= */
